@@ -148,14 +148,14 @@ const tmTxt=()=>{if(!U.tm)return '';const r=Math.max(0,Math.ceil((U.tm.end-Date.
 function cerrar(d){restSet(null);cronoStop(d);d.terminada=true;d.terminadaEl=Date.now();flash('Sesión terminada.');setTimeout(()=>{const c=$('#cierre');if(c)c.scrollIntoView({behavior:'smooth'})},80)}
 
 /* ---------- pantallas ---------- */
-function vEntrenar(){const r=rut();
+function vEntrenar(){profeAplicar();const r=rut();
  if(!CFG)return `<div class="card">Falta conectar con Salud. Andá a <b>Sync</b>.</div>`;
  if(!r)return `<div class="card">Todavía no llegó la rutina. Abrí esta app una vez con señal (y abrí Salud antes, así la manda).</div>`;
  if(U.si==null){const hoyS=Object.values(SES).find(s=>s.fecha===HOY&&!s.terminada);U.si=hoyS?hoyS.sesion:proxima()}
  const si=U.si,id=sid(si),d=sesion(si);const prox=proxima();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
- ${DATA.mes<HOY.slice(0,7)?`<div class="note" style="color:var(--red,#c33)">Rutina de ${esc(MESES[+DATA.mes.slice(5)-1]||'')}: abrí Salud para traer la nueva</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
+ ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
  if(!d.terminada&&!(d.reloj&&d.reloj.min!=null))h+=`<div class="card"><div class="row"><span>⏱ Cronómetro</span>${d.crono&&d.crono.ini&&!d.crono.fin?`<span class="big" id="crono">${cronoTxt(Date.now()-d.crono.ini)}</span><button data-cro="stop">■ Parar</button>`:`<button class="primary" data-cro="go">▶ Empezar</button>`}</div></div>`;
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
@@ -239,8 +239,33 @@ setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;b
 /* ---------- sincronizar con Salud (por la planilla "Reloj Lukitas") ---------- */
 let SYNCING=false,syncT=null;
 function programarSync(){clearTimeout(syncT);syncT=setTimeout(()=>sync(false),1500)}
+const hojaDe=ym=>12+(+ym.slice(0,4)-2026)*12+(+ym.slice(5,7)-10);
+const gNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\brep(s|eticiones)?\b/g,'').replace(/[^a-z0-9]+/g,'');
+const gPretty=t=>{t=String(t||'').trim().toLowerCase().replace(/(\d)\s*kg\b/g,'$1 kg').replace(/\s*\brep(s|eticiones)?\b\s*$/,'').replace(/^c\s+banda$/,'con banda');return t?t[0].toUpperCase()+t.slice(1):t};
+function profeParse(rows){const ses=[];let cur=null;
+ for(const row of rows||[]){const a=String(row[0]||'').trim(),b=String(row[1]||'').trim();const m=b.match(/^SESI[OÓ]N\s*(\d+)/i);
+  if(m){cur={nombre:'Sesión '+m[1],ejercicios:[]};ses.push(cur);continue}
+  if(cur&&/^[A-Z]\d+$/i.test(a)&&b){const v=String(row[5]||'').trim();cur.ejercicios.push({block:a.toUpperCase(),name:b,kg:String(row[2]||'').trim(),reps:String(row[3]||'').trim(),sets:parseInt(row[4])||String(row[4]||'').trim(),video:/^https?:\/\//.test(v)?v:''})}}
+ return ses.filter(x=>x.ejercicios.length)}
+
+/* rutina directo de la planilla del profe (la manda el Apps Script en el GET, campo profe:[{ym,rows}]) */
+let PROF=ld('go_prof',null);
+function profeAplicar(){const cur=HOY.slice(0,7);const x=Array.isArray(PROF)&&PROF.find(z=>z.ym===cur);if(!x)return false;const ses=profeParse(x.rows);if(!ses.length)return false;
+ const keyBy={};((DATA&&DATA.rutina&&DATA.rutina.sesiones)||[]).forEach(s=>s.ejercicios.forEach(e=>{if(e.key)keyBy[gNorm(e.name)]=e.key}));
+ const old=DATA&&DATA.mes===cur&&DATA.rutina?DATA.rutina:null;
+ const sesiones=ses.map((s,i)=>{const os=old&&old.sesiones[i];return{nombre:(os&&os.nombre)||s.nombre,ejercicios:s.ejercicios.map(x=>{const nn=gNorm(x.name);const o=os&&(os.ejercicios.find(y=>y.block===x.block&&gNorm(y.name).slice(0,6)===nn.slice(0,6))||os.ejercicios.find(y=>gNorm(y.name)===nn));
+  const e={block:x.block,name:o?o.name:gPretty(x.name),kg:o&&gNorm(o.kg)===gNorm(x.kg)?o.kg:gPretty(x.kg),reps:o&&gNorm(o.reps)===gNorm(x.reps)?o.reps:gPretty(x.reps),sets:x.sets||(o&&o.sets)||''};
+  const k=(o&&o.key)||keyBy[nn];if(k)e.key=k;else if(!gmob(x))e.key=gkey({name:e.name});const v=x.video||(o&&o.video);if(v)e.video=v;return e})}});
+ const sig=r=>JSON.stringify((r||[]).map(s=>s.ejercicios.map(x=>[x.block,x.name,x.kg,x.reps,String(x.sets),x.video||''])));
+ if(!DATA)DATA={act:0,mes:cur,rutina:{sesiones},ult:{},proxima:0,ses:{}};
+ else if(DATA.mes!==cur){DATA={...DATA,mes:cur,rutina:{sesiones},proxima:0};delete DATA.porSemana}
+ else if(sig(DATA.rutina.sesiones)!==sig(sesiones))DATA={...DATA,rutina:{...DATA.rutina,sesiones}};
+ else return false;
+ sv('go_data',DATA);return true}
 async function bajar(){const r=await Promise.race([fetch(CFG.u+'?t='+encodeURIComponent(CFG.t),{cache:'no-store'}),new Promise((_,no)=>setTimeout(()=>no(new Error('t')),15000))]);const j=await r.json();if(j.error)throw new Error(j.error);
  if(j.data&&j.data.rutina&&(!DATA||(j.data.act||0)>=(DATA.act||0))){DATA=j.data;sv('go_data',DATA)}
+ if(Array.isArray(j.profe)){PROF=j.profe;sv('go_prof',PROF)}
+ profeAplicar();
  const rec2={};(j.recibidas||[]).forEach(s=>{const k=s.lastIndexOf('|');rec2[s.slice(0,k)]=+s.slice(k+1)});
  Object.keys(SES).forEach(id=>{if(rec2[id]&&rec2[id]>=(SES[id].ts||0))SENT[id]=SES[id].ts});
  Object.keys(DIA).forEach(f=>{const k='dia_'+f;if(rec2[k]&&rec2[k]>=(DIA[f].ts||0))SENT[k]=DIA[f].ts});sv('go_sent',SENT)}

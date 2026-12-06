@@ -28,6 +28,35 @@ function prepararOffline() {
   Logger.log('Clave: ' + t);
 }
 
+
+const PROFE_ID = '1y9ghY6t-fpvEVfcvJc3DPZotpb05QeOveXqio0zeNQQ';
+
+// Rutina directo de la planilla del profe (solo lectura): hoja del mes actual y del siguiente.
+function profe_() {
+  const c = CacheService.getScriptCache();
+  const h = c.get('profe');
+  if (h) return JSON.parse(h);
+  const tz = 'America/Argentina/Buenos_Aires';
+  const now = new Date();
+  const ss = SpreadsheetApp.openById(PROFE_ID);
+  const out = [];
+  for (let k = 0; k < 2; k++) {
+    const d = new Date(now.getFullYear(), now.getMonth() + k, 1);
+    const n = 12 + (d.getFullYear() - 2026) * 12 + (d.getMonth() + 1 - 10);
+    const sh = ss.getSheetByName('Hoja ' + n);
+    if (!sh) continue;
+    const rows = sh.getRange('A1:F150').getDisplayValues().filter(r => r.join('') !== '');
+    out.push({ ym: Utilities.formatDate(d, tz, 'yyyy-MM'), rows: rows });
+  }
+  try { c.put('profe', JSON.stringify(out), 600); } catch (e) {}
+  return out;
+}
+
+// Ejecutar una vez para dar el permiso de leer la planilla del profe.
+function permisoProfe() {
+  Logger.log('Hojas del profe leídas: ' + profe_().map(x => x.ym).join(', '));
+}
+
 function offOk_(t) {
   const k = PropertiesService.getScriptProperties().getProperty('OFF_TOKEN');
   return !!k && t === k;
@@ -49,7 +78,9 @@ function doGet(e) {
   const s = ss.getSheetByName(OFF_TAB);
   const n = s ? s.getLastRow() : 0;
   const v = n > 1 ? s.getRange(2, 1, n - 1, 2).getDisplayValues() : [];
-  return offOut_({ data: data, recibidas: v.map(r => r[0] + '|' + r[1]) });
+  let profe = null;
+  try { profe = profe_(); } catch (x) { profe = null; }
+  return offOut_({ data: data, recibidas: v.map(r => r[0] + '|' + r[1]), profe: profe });
 }
 
 function doPost(e) {
