@@ -65,7 +65,7 @@ textarea{padding:10px;min-height:70px}
 <body>
 <header><div class="bt"><b id="title">Gimnasio</b><span class="sub" id="today"></span></div><span id="nube" class="sub"></span></header>
 <main id="main"></main>
-<nav><button data-tab="entrenar" class="on">Entrenar</button><button data-tab="agua">Agua</button><button data-tab="sync">Sync</button></nav>
+<nav><button data-tab="entrenar" class="on">Entrenar</button><button data-tab="sync">Sync</button></nav>
 <div id="flash" hidden></div>
 <div id="rest" hidden><span id="rest-t"></span><button type="button" id="rest-x" aria-label="Cerrar">×</button></div>
 <script>
@@ -121,7 +121,13 @@ function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DAT
  return SES[id]}
 function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);programarSync()}
 function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};return d.series[ex.block]}
-function ult(ex){const u=DATA&&DATA.ult&&DATA.ult[gkey(ex)];return u||null}
+function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
+ const loc=Object.values(SES).filter(s=>s.fecha&&s.fecha<HOY&&(s.ts||0)>((DATA&&DATA.act)||0)).sort((a,b)=>a.fecha<b.fecha?1:-1);
+ for(const s of loc){const r=Object.values(s.series||{}).find(x=>x.key===k);if(!r)continue;const es=(r.entries||[]).filter(e=>gnum(e.reps)>0);if(!es.length)continue;
+  const ck=es.filter(e=>gnum(e.kg)!=null);const t=ck.length?ck.reduce((a,e)=>gnum(e.kg)>gnum(a.kg)?e:a,ck[0]):null;
+  const v=t?{kg:gnum(t.kg),reps:gnum(t.reps),fecha:s.fecha}:{reps:Math.max(...es.map(e=>gnum(e.reps))),fecha:s.fecha};
+  return !u||!u.fecha||v.fecha>=u.fecha?v:u}
+ return u}
 function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
  const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
@@ -149,7 +155,7 @@ function vEntrenar(){const r=rut();
  const si=U.si,id=sid(si),d=sesion(si);const prox=proxima();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
- <div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
+ ${DATA.mes<HOY.slice(0,7)?`<div class="note" style="color:var(--red,#c33)">Rutina de ${esc(MESES[+DATA.mes.slice(5)-1]||'')}: abrí Salud para traer la nueva</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
  if(!d.terminada&&!(d.reloj&&d.reloj.min!=null))h+=`<div class="card"><div class="row"><span>⏱ Cronómetro</span>${d.crono&&d.crono.ini&&!d.crono.fin?`<span class="big" id="crono">${cronoTxt(Date.now()-d.crono.ini)}</span><button data-cro="stop">■ Parar</button>`:`<button class="primary" data-cro="go">▶ Empezar</button>`}</div></div>`;
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
