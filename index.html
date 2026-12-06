@@ -113,7 +113,8 @@ function gDiscos(kg){if(kg==null)return '';if(kg<=20)return 'Barra sola';let r=(
 const rut=()=>DATA&&DATA.rutina&&DATA.rutina.sesiones?DATA.rutina:null;
 const sid=si=>HOY+'_s'+(si+1);
 function exsDe(d){const r=rut();if(!r)return [];const raw=(r.sesiones[d.sesion]||r.sesiones[0]).ejercicios;const o=d.obj;return raw.map(x=>o&&o[x.block]?{...x,kg:o[x.block].kg,reps:o[x.block].reps,sets:o[x.block].sets||x.sets}:x)}
-function completa(d){const exs=exsDe(d).filter(x=>!gmob(x));if(!exs.length)return false;return exs.every(x=>{const n=parseInt(x.sets)||3;const rec=(d.series||{})[x.block];return !!rec&&(rec.entries||[]).filter(e=>gHecha(e,x)).length>=n})}
+const gOpc=ex=>gmob(ex)||/plancha|\bcore\b|abdominal|crunch|hollow|dead ?bug|pallof|rueda/i.test(ex.name||'');
+function completa(d){const exs=exsDe(d).filter(x=>!gOpc(x));if(!exs.length)return false;return exs.every(x=>{const n=parseInt(x.sets)||3;const rec=(d.series||{})[x.block];return !!rec&&(rec.entries||[]).filter(e=>gHecha(e,x)).length>=n})}
 function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DATA.ses[id];const r=rut();
   SES[id]=base?JSON.parse(JSON.stringify(base)):{fecha:HOY,mes:DATA.mes,sesion:si,series:{},reloj:{},nota:''};
   const d=SES[id];d.series=d.series||{};d.reloj=d.reloj||{};if(!d.obj&&r){d.obj={};(r.sesiones[si]||r.sesiones[0]).ejercicios.forEach(x=>{d.obj[x.block]={name:x.name,kg:x.kg||'',reps:x.reps||'',sets:x.sets||''}})}}
@@ -121,6 +122,9 @@ function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DAT
 function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);programarSync()}
 function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};return d.series[ex.block]}
 function ult(ex){const u=DATA&&DATA.ult&&DATA.ult[gkey(ex)];return u||null}
+function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
+ const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
 function proxima(){const r=rut();if(!r)return 0;let si=(DATA.proxima||0)%r.sesiones.length;
  // si hoy ya terminé una acá, la siguiente
  const hechas=Object.values(SES).filter(s=>s.mes===DATA.mes&&s.terminada&&(s.ts||0)>(DATA.act||0)).sort((a,b)=>(a.ts||0)-(b.ts||0));if(hechas.length)si=((hechas.pop().sesion||0)+1)%r.sesiones.length;return si}
@@ -145,12 +149,12 @@ function vEntrenar(){const r=rut();
  const si=U.si,id=sid(si),d=sesion(si);const prox=proxima();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
- <div class="note">Te toca: ${esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))}</div></div>`;
+ <div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
  if(!d.terminada&&!(d.reloj&&d.reloj.min!=null))h+=`<div class="card"><div class="row"><span>⏱ Cronómetro</span>${d.crono&&d.crono.ini&&!d.crono.fin?`<span class="big" id="crono">${cronoTxt(Date.now()-d.crono.ini)}</span><button data-cro="stop">■ Parar</button>`:`<button class="primary" data-cro="go">▶ Empezar</button>`}</div></div>`;
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
   const rc=d.series[ex.block]||{};const rx=[ex.kg,(ex.sets?ex.sets+' × ':'')+(ex.reps||'')].filter(Boolean).map(esc).join(' · ');
-  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b><div class="sub">${rx}</div></div>${gmob(ex)?`<span class="chk${rc.done?' on':''}" data-mob="${esc(ex.block)}">✓</span>`:''}</div>`;
+  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div>${gmob(ex)?`<span class="chk${rc.done?' on':''}" data-mob="${esc(ex.block)}">✓</span>`:''}</div>`;
   if(!gmob(ex)){const u=ult(ex);const pk=gProfe(ex)?(gkg(ex)??(u&&u.kg)):(u&&u.kg!=null?u.kg:gkg(ex));const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;
    if(u&&u.kg!=null)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${gN(u.kg)} kg × ${u.reps??'–'}</div>`;else if(u&&u.reps)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${u.reps}${gSeg(ex)?'″':' reps'}</div>`;
    const lkg=!gCorp(ex)||U.lastre[gkey(ex)]||(rc.entries||[]).some(e=>gnum(e.kg)>0)||!!(u&&u.kg>0);
