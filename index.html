@@ -123,12 +123,15 @@ const gN=x=>String(x).replace('.',',');
 function gDiscos(kg){if(kg==null)return '';if(kg<=20)return 'Barra sola';let r=(kg-20)/2;const out=[];for(const p of[20,15,10,5,2.5]){while(r>=p-1e-9){out.push(p);r-=p}}return `${gN((kg-20)/2)} por lado · ${out.map(gN).join(' + ')}${r>0.01?' (+'+gN(Math.round(r*100)/100)+')':''}`}
 const rut=()=>DATA&&DATA.rutina&&DATA.rutina.sesiones?DATA.rutina:null;
 const sid=si=>HOY+'_s'+(si+1);
-function exsDe(d){const r=rut();if(!r)return [];const raw=(r.sesiones[d.sesion]||r.sesiones[0]).ejercicios;const o=d.obj;return raw.map(x=>o&&o[x.block]?{...x,kg:o[x.block].kg,reps:o[x.block].reps,sets:o[x.block].sets||x.sets}:x)}
+function exsDe(d){const r=rut();if(!r)return [];const raw=(r.sesiones[d.sesion]||r.sesiones[0]).ejercicios;const o=d.obj;return raw.map(x=>o&&o[x.block]&&(!o[x.block].name||gLoose(o[x.block].name)===gLoose(x.name))?{...x,kg:o[x.block].kg,reps:o[x.block].reps,sets:o[x.block].sets||x.sets}:x)}
 const gOpc=ex=>gmob(ex)||/plancha|\bcore\b|abdominal|crunch|hollow|dead ?bug|pallof|rueda/i.test(ex.name||'');
 function completa(d){const exs=exsDe(d).filter(x=>!gOpc(x));if(!exs.length)return false;return exs.every(x=>{const n=parseInt(x.sets)||3;const rec=(d.series||{})[x.block];return !!rec&&(rec.entries||[]).filter(e=>gHecha(e,x)).length>=n})}
 function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DATA.ses[id];const r=rut();
   SES[id]=base?JSON.parse(JSON.stringify(base)):{fecha:HOY,mes:DATA.mes,sesion:si,series:{},reloj:{},nota:''};
   const d=SES[id];d.series=d.series||{};d.reloj=d.reloj||{};if(!d.obj&&r){d.obj={};(r.sesiones[si]||r.sesiones[0]).ejercicios.forEach(x=>{d.obj[x.block]={name:x.name,kg:x.kg||'',reps:x.reps||'',sets:x.sets||''}})}}
+ const d=SES[id],r=rut();
+ /* si el profe cambió un ejercicio después de empezar la sesión, lo pedido es lo del ejercicio nuevo */
+ if(d.obj&&r&&!d.terminada)(r.sesiones[si]||r.sesiones[0]).ejercicios.forEach(x=>{const o=d.obj[x.block];if(o&&o.name&&gLoose(o.name)!==gLoose(x.name))d.obj[x.block]={name:x.name,kg:x.kg||'',reps:x.reps||'',sets:x.sets||''}});
  return SES[id]}
 function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);programarSync()}
 function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};const r=d.series[ex.block];if(r.key!==gkey(ex)&&gLoose(r.nombre)===gLoose(ex.name))r.key=gkey(ex);return r}
