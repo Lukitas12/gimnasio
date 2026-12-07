@@ -295,7 +295,10 @@ window.addEventListener('online',()=>setTimeout(()=>sync(false),1500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();sync(false)}});
 setInterval(()=>{if(pendientes().length)sync(false)},45000);
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){const t0=Date.now(),hab=!!navigator.serviceWorker.controller;let pend=false;
+ navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});if(pend)location.reload()}});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hab)return;if(Date.now()-t0<15000)location.reload();else pend=true})}
 render();sync(false);
 }
 </script>
