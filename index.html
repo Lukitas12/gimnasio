@@ -131,7 +131,7 @@ function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DAT
   const d=SES[id];d.series=d.series||{};d.reloj=d.reloj||{};if(!d.obj&&r){d.obj={};(r.sesiones[si]||r.sesiones[0]).ejercicios.forEach(x=>{d.obj[x.block]={name:x.name,kg:x.kg||'',reps:x.reps||'',sets:x.sets||''}})}}
  return SES[id]}
 function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);programarSync()}
-function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};return d.series[ex.block]}
+function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};const r=d.series[ex.block];if(r.key!==gkey(ex)&&gLoose(r.nombre)===gLoose(ex.name))r.key=gkey(ex);return r}
 function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
  const loc=Object.values(SES).filter(s=>s.fecha&&s.fecha<HOY&&(s.ts||0)>((DATA&&DATA.act)||0)).sort((a,b)=>a.fecha<b.fecha?1:-1);
  for(const s of loc){const r=Object.values(s.series||{}).find(x=>x.key===k);if(!r)continue;const es=(r.entries||[]).filter(e=>gnum(e.reps)>0);if(!es.length)continue;
@@ -252,6 +252,8 @@ let SYNCING=false,syncT=null;
 function programarSync(){clearTimeout(syncT);syncT=setTimeout(()=>sync(false),1500)}
 const hojaDe=ym=>12+(+ym.slice(0,4)-2026)*12+(+ym.slice(5,7)-10);
 const gNorm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\brep(s|eticiones)?\b/g,'').replace(/[^a-z0-9]+/g,'');
+/* mismo ejercicio aunque el profe lo escriba distinto ("Prensa 45° a 1 pie" = "PRENSA 45° 1 PIE") */
+const gLoose=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\b(a|al|de|del|con|c|en|la|el|los|las)\b/g,' ').replace(/[^a-z0-9]+/g,'');
 const gPretty=t=>{t=String(t||'').trim().toLowerCase().replace(/(\d)\s*kg\b/g,'$1 kg').replace(/\s*\brep(s|eticiones)?\b\s*$/,'').replace(/^c\s+banda$/,'con banda');return t?t[0].toUpperCase()+t.slice(1):t};
 function profeParse(rows){const ses=[];let cur=null;
  for(const row of rows||[]){const a=String(row[0]||'').trim(),b=String(row[1]||'').trim();const m=b.match(/^SESI[OÓ]N\s*(\d+)/i);
@@ -262,12 +264,13 @@ function profeParse(rows){const ses=[];let cur=null;
 /* rutina directo de la planilla del profe (la manda el Apps Script en el GET, campo profe:[{ym,rows}]) */
 let PROF=ld('go_prof',null);
 function profeAplicar(){const cur=HOY.slice(0,7);const x=Array.isArray(PROF)&&PROF.find(z=>z.ym===cur);if(!x)return false;const ses=profeParse(x.rows);if(!ses.length)return false;
- const keyBy={};((DATA&&DATA.rutina&&DATA.rutina.sesiones)||[]).forEach(s=>s.ejercicios.forEach(e=>{if(e.key)keyBy[gNorm(e.name)]=e.key}));
+ const keyBy={};const todos=[];((DATA&&DATA.rutina&&DATA.rutina.sesiones)||[]).forEach(s=>s.ejercicios.forEach(e=>{if(e.key)todos.push(e)}));
+ [true,false].forEach(prop=>todos.forEach(e=>{if((e.key!==gkey({name:e.name}))===prop){const l=gLoose(e.name);if(!keyBy[l])keyBy[l]=e.key}}));
  const old=DATA&&DATA.mes===cur&&DATA.rutina?DATA.rutina:null;
  const sesiones=ses.map((s,i)=>{const os=old&&old.sesiones[i];return{nombre:(os&&os.nombre)||s.nombre,ejercicios:s.ejercicios.map(x=>{const nn=gNorm(x.name);const o=os&&(os.ejercicios.find(y=>y.block===x.block&&gNorm(y.name).slice(0,6)===nn.slice(0,6))||os.ejercicios.find(y=>gNorm(y.name)===nn));
   const e={block:x.block,name:o?o.name:gPretty(x.name),kg:o&&gNorm(o.kg)===gNorm(x.kg)?o.kg:gPretty(x.kg),reps:o&&gNorm(o.reps)===gNorm(x.reps)?o.reps:gPretty(x.reps),sets:x.sets||(o&&o.sets)||''};
-  const k=(o&&o.key)||keyBy[nn];if(k)e.key=k;else if(!gmob(x))e.key=gkey({name:e.name});const v=x.video||(o&&o.video);if(v)e.video=v;return e})}});
- const sig=r=>JSON.stringify((r||[]).map(s=>s.ejercicios.map(x=>[x.block,x.name,x.kg,x.reps,String(x.sets),x.video||''])));
+  const k=keyBy[gLoose(x.name)]||(o&&o.key);if(k)e.key=k;else if(!gmob(x))e.key=gkey({name:e.name});const v=x.video||(o&&o.video);if(v)e.video=v;return e})}});
+ const sig=r=>JSON.stringify((r||[]).map(s=>s.ejercicios.map(x=>[x.block,x.name,x.kg,x.reps,String(x.sets),x.video||'',x.key||''])));
  if(!DATA)DATA={act:0,mes:cur,rutina:{sesiones},ult:{},proxima:0,ses:{}};
  else if(DATA.mes!==cur){DATA={...DATA,mes:cur,rutina:{sesiones},proxima:0};delete DATA.porSemana}
  else if(sig(DATA.rutina.sesiones)!==sig(sesiones))DATA={...DATA,rutina:{...DATA.rutina,sesiones}};
