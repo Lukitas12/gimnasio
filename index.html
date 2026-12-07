@@ -161,7 +161,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
   const rc=d.series[ex.block]||{};const rx=[ex.kg,(ex.sets?ex.sets+' × ':'')+(ex.reps||'')].filter(Boolean).map(esc).join(' · ');
-  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div>${gmob(ex)?`<span class="chk${rc.done?' on':''}" data-mob="${esc(ex.block)}">✓</span>`:''}</div>`;
+  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div></div>`;
   if(!gmob(ex)){const u=ult(ex);const pk=gProfe(ex)?(gkg(ex)??(u&&u.kg)):(u&&u.kg!=null?u.kg:gkg(ex));const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;
    if(u&&u.kg!=null)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${gN(u.kg)} kg × ${u.reps??'–'}</div>`;else if(u&&u.reps)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${u.reps}${gSeg(ex)?'″':' reps'}</div>`;
    const lkg=!gCorp(ex)||U.lastre[gkey(ex)]||(rc.entries||[]).some(e=>gnum(e.kg)>0)||!!(u&&u.kg>0);
