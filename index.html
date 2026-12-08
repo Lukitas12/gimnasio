@@ -145,6 +145,8 @@ function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
 function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
  const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
+/* una sesión cuenta como empezada solo si tiene algo anotado (mirar otra pestaña no la empieza) */
+const empezada=s=>Object.values(s.series||{}).some(r=>(r.entries||[]).some(e=>e&&(gnum(e.reps)!=null||gnum(e.kg)!=null)))||!!(s.crono&&s.crono.ini)||!!(s.reloj&&s.reloj.min!=null);
 function proxima(){const r=rut();if(!r)return 0;let si=(DATA.proxima||0)%r.sesiones.length;
  // si hoy ya terminé una acá, la siguiente
  const hechas=Object.values(SES).filter(s=>s.mes===DATA.mes&&s.terminada&&(s.ts||0)>(DATA.act||0)).sort((a,b)=>(a.ts||0)-(b.ts||0));if(hechas.length)si=((hechas.pop().sesion||0)+1)%r.sesiones.length;return si}
@@ -165,7 +167,7 @@ function cerrar(d){restSet(null);cronoStop(d);d.terminada=true;d.terminadaEl=Dat
 function vEntrenar(){profeAplicar();const r=rut();
  if(!CFG)return `<div class="card">Falta conectar con Salud. Andá a <b>Sync</b>.</div>`;
  if(!r)return `<div class="card">Todavía no llegó la rutina. Abrí esta app una vez con señal (y abrí Salud antes, así la manda).</div>`;
- if(U.si==null){const hoyS=Object.values(SES).find(s=>s.fecha===HOY&&!s.terminada);U.si=hoyS?hoyS.sesion:proxima()}
+ if(U.si==null){const hoyS=Object.values(SES).find(s=>s.fecha===HOY&&!s.terminada&&empezada(s));U.si=hoyS?hoyS.sesion:proxima()}
  const si=U.si,id=sid(si),d=sesion(si);const prox=proxima();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
