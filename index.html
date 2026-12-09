@@ -144,7 +144,7 @@ function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
   return !u||!u.fecha||v.fecha>=u.fecha?v:u}
  return u}
 /* historial del ejercicio guardado en el teléfono: la vez anterior (series, última serie, nota) y la mejor marca antes de hoy */
-function hist(ex){const k=gkey(ex);const ss=Object.values(SES).filter(s=>s.fecha&&s.fecha<HOY).sort((a,b)=>a.fecha<b.fecha?1:-1);let prev=null,best=null;
+function hist(ex,ref=HOY){const k=gkey(ex);const ss=Object.values(SES).filter(s=>s.fecha&&s.fecha<ref).sort((a,b)=>a.fecha<b.fecha?1:-1);let prev=null,best=null;
  const mejor=(kg,reps)=>{if(reps==null)return;const a=kg??-1,b=best?(best.kg??-1):-2;if(!best||a>b||(a===b&&reps>best.reps))best={kg,reps}};
  for(const s of ss){const r=Object.values(s.series||{}).find(x=>x.key===k);if(!r)continue;const es=(r.entries||[]).filter(e=>gHecha(e,ex));
   if(!prev&&(es.length||r.nota))prev={fecha:s.fecha,es,nota:r.nota||'',last:[...es].reverse().find(e=>gnum(e.kg)!=null)||null};
@@ -178,6 +178,9 @@ function vProg(k,nm){const H=HIST[k]||{};const pts=Object.keys(H).filter(f=>!f.s
  <div class="sub">${conKg?'Peso de tu mejor serie de cada día (kg)':'Repeticiones de tu mejor serie de cada día'}</div>
  ${pts.length?g+(pts.length<3?'<div class="note">Con más sesiones vas a ver mejor la curva.</div>':'')+`<div style="margin-top:10px">${lis}</div>`:'<div class="note">Todavía no hay sesiones anotadas de este ejercicio.</div>'}</div>`}
 const gfs=e=>gnum(e.kg)!=null?gN(gnum(e.kg))+'×'+(e.reps??'–'):String(e.reps??'–');
+/* la sesión que se ve: la de hoy; pero si hoy no la empezaste y ya la terminaste esta semana, se ve la que hiciste (cerrada) */
+function hechaSemana(si){const lun=lunesDe(HOY);return Object.entries(SES).filter(([id,s])=>s.sesion===si&&s.terminada&&s.fecha>=lun&&s.fecha<HOY).sort((a,b)=>a[1].fecha<b[1].fecha?1:-1)[0]||null}
+function vista(){const si=U.si,hid=sid(si);const hs=SES[hid];if(!(hs&&(hs.terminada||empezada(hs)))&&!(U.nueva&&U.nueva[hid])){const o=hechaSemana(si);if(o)return{id:o[0],d:o[1]}}return{id:hid,d:sesion(si)}}
 function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
  const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
@@ -204,20 +207,20 @@ function vEntrenar(){profeAplicar();const r=rut();
  if(!CFG)return `<div class="card">Falta conectar con Salud. Andá a <b>Sync</b>.</div>`;
  if(!r)return `<div class="card">Todavía no llegó la rutina. Abrí esta app una vez con señal (y abrí Salud antes, así la manda).</div>`;
  if(U.si==null){const hoyS=Object.values(SES).find(s=>s.fecha===HOY&&!s.terminada&&empezada(s));U.si=hoyS?hoyS.sesion:proxima()}
- const si=U.si,id=sid(si),d=sesion(si);const prox=proxima();
+ const si=U.si;const {id,d}=vista();const prox=proxima();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
- <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
+ <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${(SES[sid(i)]&&SES[sid(i)].terminada)||hechaSemana(i)?' ✓':i===prox?' ·':''}</button>`).join('')}</div>
  ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
  /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
  if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);
-  const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri?' 🏆':''):null).filter(Boolean);
+  const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x,d.fecha));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri?' 🏆':''):null).filter(Boolean);
    return es.length?`<div style="margin-top:10px"><span class="sub" data-prog="${esc(gkey(x))}" data-pn="${esc(x.name)}" style="cursor:pointer">${esc(x.block)} ${esc(x.name)} 📈</span><div>${es.join(' · ')}</div></div><input class="enota" data-nota="${esc(x.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`:''}).join('');
-  h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b><span class="pill">🔒 Cerrada</span></div>
+  h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b><span class="pill">🔒 Cerrada</span></div>${d.fecha!==HOY?`<div class="sub">${esc(fechaLarga(d.fecha))}</div>`:''}
   <div class="row" style="margin-top:6px"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'–'}</span></div>
   <div class="row"><span>Esfuerzo</span><span>${w.rpe!=null?w.rpe+' / 10':'–'}</span></div>${lis}</div>
   <div class="card"><div class="sub">¿Qué tan dura fue? (0-10)</div><div class="grpe">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-rpe="${v}" class="${w.rpe===v?'on':''}">${v}</button>`).join('')}</div>
   <label class="sub" for="nota" style="display:block;margin-top:10px">Notas</label><textarea id="nota">${esc(d.nota||'')}</textarea></div>
-  <button data-edit="1" style="width:100%">✏️ Editar sesión</button>`;
+  <button data-edit="1" style="width:100%">✏️ Editar sesión</button>${d.fecha!==HOY?`<button data-nueva="1" style="width:100%;margin-top:8px">Hacerla de nuevo hoy</button>`:''}`;
   return h}
  if(d.terminada)h+=`<div class="card" style="border-color:var(--vio)"><div class="row"><span>✏️ Editando la sesión</span><button class="primary" data-lock="1">Listo</button></div></div>`;
  if(!d.terminada&&!(d.reloj&&d.reloj.min!=null))h+=`<div class="card"><div class="row"><span>⏱ Cronómetro</span>${d.crono&&d.crono.ini&&!d.crono.fin?`<span class="big" id="crono">${cronoTxt(Date.now()-d.crono.ini)}</span><button data-cro="stop">■ Parar</button>`:`<button class="primary" data-cro="go">▶ Empezar</button>`}</div></div>`;
@@ -225,7 +228,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
   const rc=d.series[ex.block]||{};const rx=[ex.kg,(ex.sets?ex.sets+' × ':'')+(ex.reps||'')].filter(Boolean).map(esc).join(' · ');
   h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b data-prog="${esc(gkey(ex))}" data-pn="${esc(ex.name)}" style="cursor:pointer">${esc(ex.name)} <span style="color:var(--vio);font-weight:400">📈</span></b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div></div>`;
-  if(!gmob(ex)){const u=ult(ex);const H=hist(ex);const pk=sugKg(ex,H);const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;const P=H.prev&&H.prev.es.length&&(!u||!u.fecha||H.prev.fecha>=u.fecha)?H.prev:null;const ri=recordIdx(ex,rc.entries,H);
+  if(!gmob(ex)){const u=ult(ex);const H=hist(ex,d.fecha);const pk=sugKg(ex,H);const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;const P=H.prev&&H.prev.es.length&&(!u||!u.fecha||H.prev.fecha>=u.fecha)?H.prev:null;const ri=recordIdx(ex,rc.entries,H);
    if(gProfe(ex)&&gkg(ex)!=null)h+=`<div class="note">Profe: <b style="color:var(--ink)">${gN(gkg(ex))} kg</b></div>`;
    if(P)h+=`<div class="note">Vez anterior (${corta(P.fecha)}): ${P.es.map(gfs).map(esc).join(' · ')}</div>`;
    else if(u&&u.kg!=null)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${gN(u.kg)} kg × ${u.reps??'–'}</div>`;else if(u&&u.reps)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${u.reps}${gSeg(ex)?'″':' reps'}</div>`;
@@ -281,7 +284,8 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  if(t.dataset.add){const b=BEB.find(z=>z[0]===t.dataset.add);const d=dia();d.agua.push({tipo:b[0],n:b[1],ml:b[2],h:hhmm(),o:'o'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)});d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  if(t.dataset.del!=null){const d=dia();const x=d.agua.splice(+t.dataset.del,1)[0];if(x){d.del=d.del||[];d.del.push(x.o)}d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  if(t.dataset.crea){const d=dia();d.creatina=!d.creatina;d.creatinaH=d.creatina?hhmm():'';d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
- const si=U.si,id=sid(si),d=sesion(si);
+ const si=U.si;const {id,d}=vista();
+ if(t.dataset.nueva){U.nueva=U.nueva||{};U.nueva[sid(si)]=true;render();$('#main').scrollTo(0,0);return}
  if(t.dataset.edit){if(confirm('¿Abrir la sesión para editarla?')){U.edit=id;render();$('#main').scrollTo(0,0)}return}
  if(t.dataset.lock){U.edit=null;flash('Sesión cerrada.');render();$('#main').scrollTo(0,0);return}
  if(d.terminada&&U.edit!==id&&t.dataset.rpe==null)return;
@@ -292,7 +296,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
   const b=t.dataset.tm,i=+t.dataset.i,seg=+t.dataset.seg;if(U.tm&&U.tm.b===b&&U.tm.i===i){U.tm=null;return render()}
   cronoAuto(d);guardar(d,id);U.tm={b,i,seg,end:Date.now()+seg*1000};restSet(null);return render()}
  const b=t.dataset.b||t.dataset.ok;if(!b)return;const ex=exsDe(d).find(x=>x.block===b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});const en=r.entries[i];
- const base=sugKg(ex,hist(ex));
+ const base=sugKg(ex,hist(ex,d.fecha));
  if(t.dataset.pm){en.kg=Math.max(0,(gnum(en.kg)??base??0)+(+t.dataset.pm))}
  const antes=completa(d);const ya=gHecha(en,ex);
  if(t.dataset.ok){cronoAuto(d);if(gnum(en.kg)==null&&base!=null&&!(gCorp(ex)&&!U.lastre[gkey(ex)]))en.kg=base;if(gnum(en.reps)==null){const rp=parseInt(ex.reps);if(rp)en.reps=rp}}
@@ -300,14 +304,14 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  if(t.dataset.ok){if(ahora&&!antes&&!d.terminada)cerrar(d);else if(!ahora&&!ya)restSet(Date.now())}
  guardar(d,id);render()});
 $('#main').addEventListener('change',e=>{const t=e.target;
- if(t.id==='nota'){const d=sesion(U.si);d.nota=t.value;guardar(d,sid(U.si));return}
- if(t.dataset.nota!=null){const d=sesion(U.si),id=sid(U.si);const ex=exsDe(d).find(x=>x.block===t.dataset.nota);if(!ex)return;rec(d,ex).nota=t.value.trim();guardar(d,id);$('#nube').textContent='☁️ '+pendientes().length;return}
- if(!t.dataset.f)return;const d=sesion(U.si),id=sid(U.si);if(d.terminada&&U.edit!==id)return;const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
+ if(t.id==='nota'){const {id,d}=vista();d.nota=t.value;guardar(d,id);return}
+ if(t.dataset.nota!=null){const {id,d}=vista();const ex=exsDe(d).find(x=>x.block===t.dataset.nota);if(!ex)return;rec(d,ex).nota=t.value.trim();guardar(d,id);$('#nube').textContent='☁️ '+pendientes().length;return}
+ if(!t.dataset.f)return;const {id,d}=vista();if(d.terminada&&U.edit!==id)return;const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
  const v=gnum(t.value);if(v==null)delete r.entries[i][t.dataset.f];else r.entries[i][t.dataset.f]=v;
  cronoAuto(d);const ahora=completa(d);if(ahora&&!d.terminada)cerrar(d);guardar(d,id);render()});
-setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;beep();const d=sesion(U.si);const ex=exsDe(d).find(x=>x.block===b);if(ex){const r=rec(d,ex);while(r.entries.length<=i)r.entries.push({});const antes=completa(d);r.entries[i].reps=seg;if(completa(d)&&!antes&&!d.terminada)cerrar(d);else restSet(Date.now());guardar(d,sid(U.si))}render();return}
+setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;beep();const {id:vid,d}=vista();const ex=exsDe(d).find(x=>x.block===b);if(ex){const r=rec(d,ex);while(r.entries.length<=i)r.entries.push({});const antes=completa(d);r.entries[i].reps=seg;if(completa(d)&&!antes&&!d.terminada)cerrar(d);else restSet(Date.now());guardar(d,vid)}render();return}
  if(U.tm){const el=document.getElementById(`tm-${U.tm.b}-${U.tm.i}`);if(el)el.textContent=tmTxt()}
- restUI();const c=document.getElementById('crono');if(c&&U.si!=null){const d=SES[sid(U.si)];if(d&&d.crono&&d.crono.ini)c.textContent=cronoTxt(Date.now()-d.crono.ini)}},500);
+ restUI();const c=document.getElementById('crono');if(c&&U.si!=null){const d=vista().d;if(d&&d.crono&&d.crono.ini)c.textContent=cronoTxt(Date.now()-d.crono.ini)}},500);
 
 /* ---------- sincronizar con Salud (por la planilla "Reloj Lukitas") ---------- */
 let SYNCING=false,syncT=null;
