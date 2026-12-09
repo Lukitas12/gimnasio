@@ -60,6 +60,7 @@ textarea{padding:10px;min-height:70px}
 #flash{position:absolute;left:16px;right:16px;bottom:calc(120px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px}
 [hidden]{display:none!important}
 .big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.enota{min-height:36px;font-size:14px;margin-top:6px}
 .gqr{width:42px;height:42px;flex:none;padding:0;border:0;border-radius:6px;overflow:hidden;background:#fff}
 .gqr svg,#gqr-full svg{display:block;width:100%;height:100%}
 #gqr-full{position:fixed;inset:0;z-index:999;background:#fff;display:flex;align-items:center;justify-content:center}
@@ -141,6 +142,20 @@ function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
   const v=t?{kg:gnum(t.kg),reps:gnum(t.reps),fecha:s.fecha}:{reps:Math.max(...es.map(e=>gnum(e.reps))),fecha:s.fecha};
   return !u||!u.fecha||v.fecha>=u.fecha?v:u}
  return u}
+/* historial del ejercicio guardado en el teléfono: la vez anterior (series, última serie, nota) y la mejor marca antes de hoy */
+function hist(ex){const k=gkey(ex);const ss=Object.values(SES).filter(s=>s.fecha&&s.fecha<HOY).sort((a,b)=>a.fecha<b.fecha?1:-1);let prev=null,best=null;
+ const mejor=(kg,reps)=>{if(reps==null)return;const a=kg??-1,b=best?(best.kg??-1):-2;if(!best||a>b||(a===b&&reps>best.reps))best={kg,reps}};
+ for(const s of ss){const r=Object.values(s.series||{}).find(x=>x.key===k);if(!r)continue;const es=(r.entries||[]).filter(e=>gHecha(e,ex));
+  if(!prev&&(es.length||r.nota))prev={fecha:s.fecha,es,nota:r.nota||'',last:[...es].reverse().find(e=>gnum(e.kg)!=null)||null};
+  es.forEach(e=>mejor(gnum(e.kg),gnum(e.reps)))}
+ const u=DATA&&DATA.ult&&DATA.ult[k];if(u)mejor(gnum(u.kg),gnum(u.reps));return{prev,best}}
+/* peso propuesto: si el profe puso peso, el del profe; si no, el de la última serie de la vez anterior */
+function sugKg(ex,H){if(gProfe(ex)&&gkg(ex)!=null)return gkg(ex);const u=ult(ex);const P=H.prev;
+ if(P&&P.last&&(!u||!u.fecha||P.fecha>=u.fecha))return gnum(P.last.kg);return u&&u.kg!=null?u.kg:gkg(ex)}
+/* récord: la mejor serie de hoy, si supera la mejor marca anterior (más kg, o mismos kg con más reps) */
+function recordIdx(ex,entries,H){if(!H.best)return -1;let bi=-1,bk=-2,br=-1;(entries||[]).forEach((e,i)=>{if(!gHecha(e,ex))return;const k=gnum(e.kg)??-1,r=gnum(e.reps);if(k>bk||(k===bk&&r>br)){bi=i;bk=k;br=r}});
+ if(bi<0)return -1;const pk=H.best.kg??-1;return bk>pk||(bk===pk&&br>H.best.reps)?bi:-1}
+const gfs=e=>gnum(e.kg)!=null?gN(gnum(e.kg))+'×'+(e.reps??'–'):String(e.reps??'–');
 function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
  const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
@@ -173,8 +188,8 @@ function vEntrenar(){profeAplicar();const r=rut();
  ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
  /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
  if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);
-  const fs=e=>gnum(e.kg)!=null?gN(gnum(e.kg))+'×'+(e.reps??'–'):(e.reps??'–');
-  const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const es=((d.series[x.block]||{}).entries||[]).filter(e=>gHecha(e,x));return es.length?`<div class="row" style="margin-top:4px;align-items:start"><span class="sub">${esc(x.block)} ${esc(x.name)}</span><span class="sub" style="text-align:right;white-space:nowrap">${es.map(fs).map(esc).join(' · ')}</span></div>`:''}).join('');
+  const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri?' 🏆':''):null).filter(Boolean);
+   return es.length?`<div style="margin-top:10px"><span class="sub">${esc(x.block)} ${esc(x.name)}</span><div>${es.join(' · ')}</div></div><input class="enota" data-nota="${esc(x.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`:''}).join('');
   h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b><span class="pill">🔒 Cerrada</span></div>
   <div class="row" style="margin-top:6px"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'–'}</span></div>
   <div class="row"><span>Esfuerzo</span><span>${w.rpe!=null?w.rpe+' / 10':'–'}</span></div>${lis}</div>
@@ -188,17 +203,21 @@ function vEntrenar(){profeAplicar();const r=rut();
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
   const rc=d.series[ex.block]||{};const rx=[ex.kg,(ex.sets?ex.sets+' × ':'')+(ex.reps||'')].filter(Boolean).map(esc).join(' · ');
   h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div></div>`;
-  if(!gmob(ex)){const u=ult(ex);const pk=gProfe(ex)?(gkg(ex)??(u&&u.kg)):(u&&u.kg!=null?u.kg:gkg(ex));const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;
-   if(u&&u.kg!=null)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${gN(u.kg)} kg × ${u.reps??'–'}</div>`;else if(u&&u.reps)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${u.reps}${gSeg(ex)?'″':' reps'}</div>`;
+  if(!gmob(ex)){const u=ult(ex);const H=hist(ex);const pk=sugKg(ex,H);const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;const P=H.prev&&H.prev.es.length&&(!u||!u.fecha||H.prev.fecha>=u.fecha)?H.prev:null;const ri=recordIdx(ex,rc.entries,H);
+   if(gProfe(ex)&&gkg(ex)!=null)h+=`<div class="note">Profe: <b style="color:var(--ink)">${gN(gkg(ex))} kg</b></div>`;
+   if(P)h+=`<div class="note">Vez anterior (${corta(P.fecha)}): ${P.es.map(gfs).map(esc).join(' · ')}</div>`;
+   else if(u&&u.kg!=null)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${gN(u.kg)} kg × ${u.reps??'–'}</div>`;else if(u&&u.reps)h+=`<div class="note">Última vez (${corta(u.fecha)}): ${u.reps}${gSeg(ex)?'″':' reps'}</div>`;
+   if(H.prev&&H.prev.nota)h+=`<div class="note" style="color:var(--vio)">📝 ${esc(H.prev.nota)}</div>`;
    const lkg=!gCorp(ex)||U.lastre[gkey(ex)]||(rc.entries||[]).some(e=>gnum(e.kg)>0)||!!(u&&u.kg>0);
    if(gBarra(ex)){const es=rc.entries||[];let j=0;while(j<n-1&&es[j]&&gHecha(es[j],ex))j++;const kk=gnum((es[j]||{}).kg)??pk;if(kk!=null)h+=`<div class="note">${gDiscos(kk)}</div>`}
    if(!lkg)h+=`<div class="note"><button class="pill" style="min-height:32px;border:0" data-las="${esc(gkey(ex))}">+ lastre</button></div>`;
    const seg=gSeg(ex);
    h+=lkg?`<div class="gset gh"><span>#</span><span>kg</span><span></span><span>reps</span><span></span></div>`:`<div class="gset gh sk"><span>#</span><span>${seg?'segundos':'reps'}</span><span></span></div>`;
    for(let i=0;i<n;i++){const e=(rc.entries||[])[i]||{};const ok=gHecha(e,ex);
-    h+=`<div class="gset${lkg?'':' sk'}"><span class="sub">${i+1}</span>${lkg?`<input type="text" inputmode="decimal" data-b="${esc(ex.block)}" data-i="${i}" data-f="kg" value="${e.kg??''}" placeholder="${pk??''}"><span class="gpm"><button data-pm="-2.5" data-b="${esc(ex.block)}" data-i="${i}">−</button><button data-pm="2.5" data-b="${esc(ex.block)}" data-i="${i}">+</button></span>`:''}
+    h+=`<div class="gset${lkg?'':' sk'}"><span class="sub">${i===ri?'🏆':i+1}</span>${lkg?`<input type="text" inputmode="decimal" data-b="${esc(ex.block)}" data-i="${i}" data-f="kg" value="${e.kg??''}" placeholder="${pk??''}"><span class="gpm"><button data-pm="-2.5" data-b="${esc(ex.block)}" data-i="${i}">−</button><button data-pm="2.5" data-b="${esc(ex.block)}" data-i="${i}">+</button></span>`:''}
     ${seg?`<button class="gtm" id="tm-${esc(ex.block)}-${i}" data-tm="${esc(ex.block)}" data-i="${i}" data-seg="${seg}">${U.tm&&U.tm.b===ex.block&&U.tm.i===i?tmTxt():gnum(e.reps)!=null?e.reps+'″':'▶ '+seg+'″'}</button>`:`<input type="number" inputmode="numeric" data-b="${esc(ex.block)}" data-i="${i}" data-f="reps" value="${e.reps??''}" placeholder="${pr}">`}
-    <button class="${ok?'on':''}" data-ok="${esc(ex.block)}" data-i="${i}">✓</button></div>`}}
+    <button class="${ok?'on':''}" data-ok="${esc(ex.block)}" data-i="${i}">✓</button></div>`}
+   h+=`<input class="enota" data-nota="${esc(ex.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`}
   h+=`</div>`});
  if(d.terminada){const w=d.reloj||{};h+=`<h2 id="cierre">Al terminar</h2><div class="card">
   <div class="row"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'pendiente'}</span></div>
@@ -250,7 +269,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
   const b=t.dataset.tm,i=+t.dataset.i,seg=+t.dataset.seg;if(U.tm&&U.tm.b===b&&U.tm.i===i){U.tm=null;return render()}
   cronoAuto(d);guardar(d,id);U.tm={b,i,seg,end:Date.now()+seg*1000};restSet(null);return render()}
  const b=t.dataset.b||t.dataset.ok;if(!b)return;const ex=exsDe(d).find(x=>x.block===b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});const en=r.entries[i];
- const u=ult(ex);const base=gProfe(ex)?(gkg(ex)??(u&&u.kg)):(u&&u.kg!=null?u.kg:gkg(ex));
+ const base=sugKg(ex,hist(ex));
  if(t.dataset.pm){en.kg=Math.max(0,(gnum(en.kg)??base??0)+(+t.dataset.pm))}
  const antes=completa(d);const ya=gHecha(en,ex);
  if(t.dataset.ok){cronoAuto(d);if(gnum(en.kg)==null&&base!=null&&!(gCorp(ex)&&!U.lastre[gkey(ex)]))en.kg=base;if(gnum(en.reps)==null){const rp=parseInt(ex.reps);if(rp)en.reps=rp}}
@@ -259,6 +278,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  guardar(d,id);render()});
 $('#main').addEventListener('change',e=>{const t=e.target;
  if(t.id==='nota'){const d=sesion(U.si);d.nota=t.value;guardar(d,sid(U.si));return}
+ if(t.dataset.nota!=null){const d=sesion(U.si),id=sid(U.si);const ex=exsDe(d).find(x=>x.block===t.dataset.nota);if(!ex)return;rec(d,ex).nota=t.value.trim();guardar(d,id);$('#nube').textContent='☁️ '+pendientes().length;return}
  if(!t.dataset.f)return;const d=sesion(U.si),id=sid(U.si);if(d.terminada&&U.edit!==id)return;const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
  const v=gnum(t.value);if(v==null)delete r.entries[i][t.dataset.f];else r.entries[i][t.dataset.f]=v;
  cronoAuto(d);const ahora=completa(d);if(ahora&&!d.terminada)cerrar(d);guardar(d,id);render()});
@@ -309,7 +329,7 @@ async function sync(manual){if(!CFG||SYNCING)return;if(navigator.onLine===false)
   if(items.length)await Promise.race([fetch(CFG.u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({t:CFG.t,items})}),new Promise((_,no)=>setTimeout(()=>no(new Error('t')),15000))]);
   await bajar();
   // limpiar lo viejo ya subido
-  const lim=iso(new Date(Date.now()-14*864e5));Object.keys(SES).forEach(id=>{if(id.slice(0,10)<lim&&SENT[id]>=(SES[id].ts||0))delete SES[id]});Object.keys(DIA).forEach(f=>{if(f<lim&&SENT['dia_'+f]>=(DIA[f].ts||0))delete DIA[f]});sv('go_ses',SES);sv('go_dia',DIA);
+  const lim=iso(new Date(Date.now()-35*864e5));Object.keys(SES).forEach(id=>{if(id.slice(0,10)<lim&&SENT[id]>=(SES[id].ts||0))delete SES[id]});Object.keys(DIA).forEach(f=>{if(f<lim&&SENT['dia_'+f]>=(DIA[f].ts||0))delete DIA[f]});sv('go_ses',SES);sv('go_dia',DIA);
   if(manual)flash(pendientes().length?'Sigue esperando. Reintento solo.':'Todo subido.')}
  catch(x){if(manual)flash('No se pudo conectar. Reintento solo.')}
  SYNCING=false;render()}
