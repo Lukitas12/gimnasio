@@ -172,6 +172,18 @@ function vEntrenar(){profeAplicar();const r=rut();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>`<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}${i===prox?' ·':''}</button>`).join('')}</div>
  ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}<div class="note">${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'Semana completa ✓':'Te toca: '+esc(r.sesiones[prox].nombre||'Sesión '+(prox+1))})()}</div></div>`;
+ /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
+ if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);
+  const fs=e=>gnum(e.kg)!=null?gN(gnum(e.kg))+'×'+(e.reps??'–'):(e.reps??'–');
+  const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const es=((d.series[x.block]||{}).entries||[]).filter(e=>gHecha(e,x));return es.length?`<div class="row" style="margin-top:4px;align-items:start"><span class="sub">${esc(x.block)} ${esc(x.name)}</span><span class="sub" style="text-align:right;white-space:nowrap">${es.map(fs).map(esc).join(' · ')}</span></div>`:''}).join('');
+  h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b><span class="pill">🔒 Cerrada</span></div>
+  <div class="row" style="margin-top:6px"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'–'}</span></div>
+  <div class="row"><span>Esfuerzo</span><span>${w.rpe!=null?w.rpe+' / 10':'–'}</span></div>${lis}</div>
+  <div class="card"><div class="sub">¿Qué tan dura fue? (0-10)</div><div class="grpe">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-rpe="${v}" class="${w.rpe===v?'on':''}">${v}</button>`).join('')}</div>
+  <label class="sub" for="nota" style="display:block;margin-top:10px">Notas</label><textarea id="nota">${esc(d.nota||'')}</textarea></div>
+  <button data-edit="1" style="width:100%">✏️ Editar sesión</button>`;
+  return h}
+ if(d.terminada)h+=`<div class="card" style="border-color:var(--vio)"><div class="row"><span>✏️ Editando la sesión</span><button class="primary" data-lock="1">Listo</button></div></div>`;
  if(!d.terminada&&!(d.reloj&&d.reloj.min!=null))h+=`<div class="card"><div class="row"><span>⏱ Cronómetro</span>${d.crono&&d.crono.ini&&!d.crono.fin?`<span class="big" id="crono">${cronoTxt(Date.now()-d.crono.ini)}</span><button data-cro="stop">■ Parar</button>`:`<button class="primary" data-cro="go">▶ Empezar</button>`}</div></div>`;
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
@@ -229,6 +241,9 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  if(t.dataset.del!=null){const d=dia();const x=d.agua.splice(+t.dataset.del,1)[0];if(x){d.del=d.del||[];d.del.push(x.o)}d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  if(t.dataset.crea){const d=dia();d.creatina=!d.creatina;d.creatinaH=d.creatina?hhmm():'';d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  const si=U.si,id=sid(si),d=sesion(si);
+ if(t.dataset.edit){if(confirm('¿Abrir la sesión para editarla?')){U.edit=id;render();$('#main').scrollTo(0,0)}return}
+ if(t.dataset.lock){U.edit=null;flash('Sesión cerrada.');render();$('#main').scrollTo(0,0);return}
+ if(d.terminada&&U.edit!==id&&t.dataset.rpe==null)return;
  if(t.dataset.cro){if(t.dataset.cro==='go')d.crono={ini:Date.now()};else cronoStop(d);guardar(d,id);return render()}
  if(t.dataset.rpe!=null){d.reloj=d.reloj||{};d.reloj.rpe=+t.dataset.rpe;guardar(d,id);flash('Guardado.');return render()}
  if(t.dataset.mob){const ex=exsDe(d).find(x=>x.block===t.dataset.mob);if(!ex)return;const r=rec(d,ex);r.done=!r.done;guardar(d,id);return render()}
@@ -245,7 +260,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  guardar(d,id);render()});
 $('#main').addEventListener('change',e=>{const t=e.target;
  if(t.id==='nota'){const d=sesion(U.si);d.nota=t.value;guardar(d,sid(U.si));return}
- if(!t.dataset.f)return;const d=sesion(U.si),id=sid(U.si);const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
+ if(!t.dataset.f)return;const d=sesion(U.si),id=sid(U.si);if(d.terminada&&U.edit!==id)return;const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
  const v=gnum(t.value);if(v==null)delete r.entries[i][t.dataset.f];else r.entries[i][t.dataset.f]=v;
  cronoAuto(d);const ahora=completa(d);if(ahora&&!d.terminada)cerrar(d);guardar(d,id);render()});
 setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;beep();const d=sesion(U.si);const ex=exsDe(d).find(x=>x.block===b);if(ex){const r=rec(d,ex);while(r.entries.length<=i)r.entries.push({});const antes=completa(d);r.entries[i].reps=seg;if(completa(d)&&!antes&&!d.terminada)cerrar(d);else restSet(Date.now());guardar(d,sid(U.si))}render();return}
