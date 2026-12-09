@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Gimnasio">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#6a3df0">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0d0f12">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Gimnasio</title>
 <style>
 /* Gimnasio sin señal: rutina del mes, series, agua y creatina. Guarda todo en el teléfono y lo pasa a Salud por la planilla "Reloj Lukitas". */
-:root{color-scheme:light dark;
---bg:light-dark(#f4f1fa,#120b1c);--card:light-dark(#ffffff,#1d1429);--ink:light-dark(#1a1028,#f2edfb);
---mute:light-dark(#6b6080,#a99dbd);--line:light-dark(#e4ddf0,#2e2340);--vio:light-dark(#6a3df0,#a58bff);
---vio2:light-dark(#efe9ff,#2a1d45);--red:light-dark(#c62f4b,#ff7a90);--grn:light-dark(#18805a,#5fd6a4)}
+:root{color-scheme:dark;
+--bg:#0d0f12;--card:#171a1f;--ink:#eef1f4;--mute:#8b93a1;--line:#272c34;
+--vio:#c8f135;--vio2:#1f242b;--on:#0d0f12;--red:#ff6b7f;--grn:#3ddc97}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0;overflow:hidden}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
@@ -31,23 +30,23 @@ nav button.on{color:var(--vio);font-weight:700}
 h2{font-size:17px;margin:18px 0 8px}
 button,input,textarea,select{font:inherit;color:inherit}
 button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;cursor:pointer}
-button.primary{background:var(--vio);border-color:var(--vio);color:#fff;font-weight:600}
+button.primary{background:var(--vio);border-color:var(--vio);color:var(--on);font-weight:600}
 input,textarea{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--vio2);padding:0 10px}
 textarea{padding:10px;min-height:70px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .pill{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--vio2);color:var(--vio);font-weight:600}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-top:10px}
 .tabs button{flex:1 1 auto;padding:0 6px}
-.tabs button.on{background:var(--vio);color:#fff;border-color:var(--vio)}
+.tabs button.on{background:var(--vio);color:var(--on);border-color:var(--vio)}
 .note{color:var(--mute);font-size:14px;margin-top:6px}
 .gset{display:grid;grid-template-columns:18px minmax(0,1.2fr) 84px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:6px}
 .gset.sk{grid-template-columns:18px minmax(0,1fr) 44px}
 .gset.gh{font-size:12px;color:var(--mute);margin-top:10px}
 .gset input{padding:0 6px;text-align:center}
 .gpm{display:flex;gap:4px}.gpm button{flex:1;padding:0}
-.gset button.on{background:var(--vio);color:#fff;border-color:var(--vio)}
+.gset button.on{background:var(--vio);color:var(--on);border-color:var(--vio)}
 .grpe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:6px}
-.grpe button{padding:0}.grpe button.on{background:var(--vio);color:#fff}
+.grpe button{padding:0}.grpe button.on{background:var(--vio);color:var(--on)}
 .hbar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0 12px}
 .hbar i{display:block;height:100%;background:#3b9be8}
 .hbeb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -55,9 +54,9 @@ textarea{padding:10px;min-height:70px}
 .hlog{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
 .hlog button{min-height:32px;font-size:13px;border-radius:99px}
 .chk{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);color:transparent;font-weight:700;cursor:pointer}
-.chk.on{background:var(--grn);border-color:var(--grn);color:#fff}
-#rest{position:absolute;left:16px;bottom:calc(70px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;background:var(--vio);color:#fff;border-radius:99px;padding:6px 6px 6px 16px;font-weight:700;font-variant-numeric:tabular-nums}
-#rest button{min-height:32px;width:32px;padding:0;border-radius:50%;border:0;background:rgba(255,255,255,.25);color:#fff}
+.chk.on{background:var(--grn);border-color:var(--grn);color:var(--on)}
+#rest{position:absolute;left:16px;bottom:calc(70px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;background:var(--vio);color:var(--on);border-radius:99px;padding:6px 6px 6px 16px;font-weight:700;font-variant-numeric:tabular-nums}
+#rest button{min-height:32px;width:32px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.18);color:var(--on)}
 #flash{position:absolute;left:16px;right:16px;bottom:calc(120px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:15px}
 [hidden]{display:none!important}
 .big{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
