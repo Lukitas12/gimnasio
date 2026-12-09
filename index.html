@@ -154,6 +154,10 @@ function hist(ex,ref=HOY){const k=gkey(ex);const ss=Object.values(SES).filter(s=
 /* peso propuesto: si el profe puso peso, el del profe; si no, el de la última serie de la vez anterior */
 function sugKg(ex,H){if(gProfe(ex)&&gkg(ex)!=null)return gkg(ex);const u=ult(ex);const P=H.prev;
  if(P&&P.last&&(!u||!u.fecha||P.fecha>=u.fecha))return gnum(P.last.kg);return u&&u.kg!=null?u.kg:gkg(ex)}
+/* reps propuestas en peso corporal: las de la misma serie la vez anterior (si no, la última serie; si no, última vez; si no, el profe) */
+function sugReps(ex,H,i){const pf=parseInt(ex.reps)||'';if(!gCorp(ex)||gSeg(ex))return pf;const u=ult(ex);const P=H.prev;
+ if(P&&P.es.length&&(!u||!u.fecha||P.fecha>=u.fecha)){const e=P.es[i]||P.es[P.es.length-1];const r=gnum(e.reps);if(r!=null)return r}
+ return u&&gnum(u.reps)!=null?gnum(u.reps):pf}
 /* récord: la mejor serie de hoy, si supera la mejor marca anterior (más kg, o mismos kg con más reps) */
 function recordIdx(ex,entries,H){if(!H.best)return -1;let bi=-1,bk=-2,br=-1;(entries||[]).forEach((e,i)=>{if(!gHecha(e,ex))return;const k=gnum(e.kg)??-1,r=gnum(e.reps);if(k>bk||(k===bk&&r>br)){bi=i;bk=k;br=r}});
  if(bi<0)return -1;const pk=H.best.kg??-1;return bk>pk||(bk===pk&&br>H.best.reps)?bi:-1}
@@ -252,7 +256,7 @@ function vEntrenar(){profeAplicar();const r=rut();
    h+=lkg?`<div class="gset gh"><span>#</span><span>kg</span><span></span><span>reps</span><span></span></div>`:`<div class="gset gh sk"><span>#</span><span>${seg?'segundos':'reps'}</span><span></span></div>`;
    for(let i=0;i<n;i++){const e=(rc.entries||[])[i]||{};const ok=gHecha(e,ex);
     h+=`<div class="gset${lkg?'':' sk'}"><span class="sub">${i===ri?'🏆':i+1}</span>${lkg?`<input type="text" inputmode="decimal" data-b="${esc(ex.block)}" data-i="${i}" data-f="kg" value="${e.kg??''}" placeholder="${pk??''}"><span class="gpm"><button data-pm="-2.5" data-b="${esc(ex.block)}" data-i="${i}">−</button><button data-pm="2.5" data-b="${esc(ex.block)}" data-i="${i}">+</button></span>`:''}
-    ${seg?`<button class="gtm" id="tm-${esc(ex.block)}-${i}" data-tm="${esc(ex.block)}" data-i="${i}" data-seg="${seg}">${U.tm&&U.tm.b===ex.block&&U.tm.i===i?tmTxt():gnum(e.reps)!=null?e.reps+'″':'▶ '+seg+'″'}</button>`:`<input type="number" inputmode="numeric" data-b="${esc(ex.block)}" data-i="${i}" data-f="reps" value="${e.reps??''}" placeholder="${pr}">`}
+    ${seg?`<button class="gtm" id="tm-${esc(ex.block)}-${i}" data-tm="${esc(ex.block)}" data-i="${i}" data-seg="${seg}">${U.tm&&U.tm.b===ex.block&&U.tm.i===i?tmTxt():gnum(e.reps)!=null?e.reps+'″':'▶ '+seg+'″'}</button>`:`<input type="number" inputmode="numeric" data-b="${esc(ex.block)}" data-i="${i}" data-f="reps" value="${e.reps??''}" placeholder="${sugReps(ex,H,i)}">`}
     <button class="${ok?'on':''}" data-ok="${esc(ex.block)}" data-i="${i}">✓</button></div>`}
    h+=`<input class="enota" data-nota="${esc(ex.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`}
   h+=`</div>`});
@@ -314,7 +318,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  const base=sugKg(ex,hist(ex,d.fecha));
  if(t.dataset.pm){en.kg=Math.max(0,(gnum(en.kg)??base??0)+(+t.dataset.pm))}
  const antes=completa(d);const ya=gHecha(en,ex);
- if(t.dataset.ok){cronoAuto(d);if(gnum(en.kg)==null&&base!=null&&!(gCorp(ex)&&!U.lastre[gkey(ex)]))en.kg=base;if(gnum(en.reps)==null){const rp=parseInt(ex.reps);if(rp)en.reps=rp}}
+ if(t.dataset.ok){cronoAuto(d);if(gnum(en.kg)==null&&base!=null&&!(gCorp(ex)&&!U.lastre[gkey(ex)]))en.kg=base;if(gnum(en.reps)==null){const rp=parseInt(sugReps(ex,hist(ex,d.fecha),i));if(rp)en.reps=rp}}
  const ahora=completa(d);
  if(t.dataset.ok){if(ahora&&!antes&&!d.terminada)cerrar(d);else if(!ahora&&!ya)restSet(Date.now())}
  guardar(d,id);render()});
@@ -322,8 +326,8 @@ $('#main').addEventListener('change',e=>{const t=e.target;
  if(t.id==='nota'){const {id,d}=vista();if(d.remoto||(d.terminada&&gCerr(d)&&U.edit!==id))return;d.nota=t.value;guardar(d,id);return}
  if(t.dataset.nota!=null){const {id,d}=vista();if(d.remoto||(d.terminada&&gCerr(d)&&U.edit!==id))return;const ex=exsDe(d).find(x=>x.block===t.dataset.nota);if(!ex)return;rec(d,ex).nota=t.value.trim();guardar(d,id);$('#nube').textContent='☁️ '+pendientes().length;return}
  if(!t.dataset.f)return;const {id,d}=vista();if(d.remoto)return;if(d.terminada&&U.edit!==id)return;const ex=exsDe(d).find(x=>x.block===t.dataset.b);if(!ex)return;const r=rec(d,ex);const i=+t.dataset.i;while(r.entries.length<=i)r.entries.push({});
- const v=gnum(t.value);if(v==null)delete r.entries[i][t.dataset.f];else r.entries[i][t.dataset.f]=v;
- cronoAuto(d);const ahora=completa(d);if(ahora&&!d.terminada)cerrar(d);guardar(d,id);render()});
+ const ya=gHecha(r.entries[i],ex);const v=gnum(t.value);if(v==null)delete r.entries[i][t.dataset.f];else r.entries[i][t.dataset.f]=v;
+ cronoAuto(d);const ahora=completa(d);if(ahora&&!d.terminada)cerrar(d);else if(!ya&&gHecha(r.entries[i],ex)&&!d.terminada)restSet(Date.now());guardar(d,id);render()});
 setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;beep();const {id:vid,d}=vista();const ex=exsDe(d).find(x=>x.block===b);if(ex){const r=rec(d,ex);while(r.entries.length<=i)r.entries.push({});const antes=completa(d);r.entries[i].reps=seg;if(completa(d)&&!antes&&!d.terminada)cerrar(d);else restSet(Date.now());guardar(d,vid)}render();return}
  if(U.tm){const el=document.getElementById(`tm-${U.tm.b}-${U.tm.i}`);if(el)el.textContent=tmTxt()}
  restUI();const c=document.getElementById('crono');if(c&&U.si!=null){const d=vista().d;if(d&&d.crono&&d.crono.ini)c.textContent=cronoTxt(Date.now()-d.crono.ini)}},500);
