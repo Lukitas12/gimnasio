@@ -1,5 +1,5 @@
 // Guarda la app en el teléfono para que abra sin internet.
-const V = 'gimoff-v14';
+const V = 'gimoff-v15';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

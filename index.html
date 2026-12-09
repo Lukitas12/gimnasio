@@ -103,7 +103,8 @@ let CFG=ld('go_cfg',null);           // {u: url de la app web, t: clave}
 let DATA=ld('go_data',null);         // lo que manda Salud: rutina, últimas cargas, sesiones de hoy, agua de hoy
 let SES=ld('go_ses',{});             // sesiones anotadas acá
 let DIA=ld('go_dia',{});             // agua y creatina anotadas acá
-let SENT=ld('go_sent',{});           // id -> ts ya recibido por la planilla
+let SENT=ld('go_sent',{});
+let HIST=ld('go_hist',{});           // progreso: clave del ejercicio -> fecha -> mejor serie {kg,reps} (no se borra)           // id -> ts ya recibido por la planilla
 const U={tab:'entrenar',si:null,rest:ld('go_rest',null),tm:null,lastre:{}};
 
 /* configuración por link (#c=...) */
@@ -133,7 +134,7 @@ function sesion(si){const id=sid(si);if(!SES[id]){const base=DATA&&DATA.ses&&DAT
  /* si el profe cambió un ejercicio después de empezar la sesión, lo pedido es lo del ejercicio nuevo */
  if(d.obj&&r&&!d.terminada)(r.sesiones[si]||r.sesiones[0]).ejercicios.forEach(x=>{const o=d.obj[x.block];if(o&&o.name&&gLoose(o.name)!==gLoose(x.name))d.obj[x.block]={name:x.name,kg:x.kg||'',reps:x.reps||'',sets:x.sets||''}});
  return SES[id]}
-function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);programarSync()}
+function guardar(d,id){d.ts=Date.now();SES[id]=d;sv('go_ses',SES);histUpd();programarSync()}
 function rec(d,ex){d.series[ex.block]=d.series[ex.block]||{nombre:ex.name,key:gkey(ex),entries:[]};const r=d.series[ex.block];if(r.key!==gkey(ex)&&gLoose(r.nombre)===gLoose(ex.name))r.key=gkey(ex);return r}
 function ult(ex){const k=gkey(ex);const u=(DATA&&DATA.ult&&DATA.ult[k])||null;
  const loc=Object.values(SES).filter(s=>s.fecha&&s.fecha<HOY&&(s.ts||0)>((DATA&&DATA.act)||0)).sort((a,b)=>a.fecha<b.fecha?1:-1);
@@ -155,6 +156,27 @@ function sugKg(ex,H){if(gProfe(ex)&&gkg(ex)!=null)return gkg(ex);const u=ult(ex)
 /* récord: la mejor serie de hoy, si supera la mejor marca anterior (más kg, o mismos kg con más reps) */
 function recordIdx(ex,entries,H){if(!H.best)return -1;let bi=-1,bk=-2,br=-1;(entries||[]).forEach((e,i)=>{if(!gHecha(e,ex))return;const k=gnum(e.kg)??-1,r=gnum(e.reps);if(k>bk||(k===bk&&r>br)){bi=i;bk=k;br=r}});
  if(bi<0)return -1;const pk=H.best.kg??-1;return bk>pk||(bk===pk&&br>H.best.reps)?bi:-1}
+/* guarda la mejor serie de cada día por ejercicio, para el gráfico de progreso */
+function histUpd(){let ch=false;const put=(k,f,kg,reps,nm)=>{if(!k||!f||reps==null)return;const H=HIST[k]=HIST[k]||{};const o=H[f];const a=kg??-1;
+  if(!o||a>(o.kg??-1)||(a===(o.kg??-1)&&reps>o.reps)){H[f]={kg,reps};ch=true}if(nm&&HIST['_n_'+k]!==nm){HIST['_n_'+k]=nm;ch=true}};
+ Object.values(SES).forEach(s=>Object.values(s.series||{}).forEach(r=>(r.entries||[]).forEach(e=>{const reps=gnum(e.reps);if(reps!=null&&reps>0)put(r.key,s.fecha,gnum(e.kg),reps,r.nombre)})));
+ if(DATA&&DATA.ult)Object.entries(DATA.ult).forEach(([k,u])=>{if(u&&u.fecha&&!(HIST[k]&&HIST[k][u.fecha]))put(k,u.fecha,gnum(u.kg),gnum(u.reps))});
+ if(ch)sv('go_hist',HIST)}
+function vProg(k,nm){const H=HIST[k]||{};const pts=Object.keys(H).filter(f=>!f.startsWith('_')).sort().map(f=>({f,...H[f]}));const conKg=pts.some(p=>p.kg!=null);
+ const val=p=>conKg?(p.kg??0):p.reps;let g='';
+ if(pts.length){const W=320,Hh=170,L=34,R=12,T=14,B=26;const vs=pts.map(val);let mn=Math.min(...vs),mx=Math.max(...vs);if(mx===mn){mn-=5;mx+=5}const pad=(mx-mn)*.12;mn=Math.max(0,mn-pad);mx+=pad;
+  const X=i=>pts.length===1?(L+W-R)/2:L+i*(W-L-R)/(pts.length-1),Y=v=>T+(Hh-T-B)*(1-(v-mn)/(mx-mn));
+  const line=pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(val(p)).toFixed(1)).join(' ');
+  g=`<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;display:block;margin-top:8px">
+  ${[mx,(mx+mn)/2,mn].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mute)">${Math.round(v)}</text>`).join('')}
+  <path d="${line}" fill="none" stroke="var(--vio)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  ${pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(val(p))}" r="4" fill="var(--vio)"/>`).join('')}
+  <text x="${X(0)}" y="${Hh-6}" text-anchor="${pts.length===1?'middle':'start'}" font-size="11" fill="var(--mute)">${corta(pts[0].f)}</text>
+  ${pts.length>1?`<text x="${X(pts.length-1)}" y="${Hh-6}" text-anchor="end" font-size="11" fill="var(--mute)">${corta(pts[pts.length-1].f)}</text>`:''}</svg>`}
+ const lis=[...pts].reverse().map(p=>`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span class="sub">${esc(fechaLarga(p.f))}</span><span>${p.kg!=null?gN(p.kg)+' kg × '+p.reps:p.reps+' reps'}</span></div>`).join('');
+ return `<div class="card" style="max-height:80vh;overflow-y:auto"><div class="row"><b>${esc(nm)}</b><button data-progx="1" style="width:44px;padding:0">×</button></div>
+ <div class="sub">${conKg?'Peso de tu mejor serie de cada día (kg)':'Repeticiones de tu mejor serie de cada día'}</div>
+ ${pts.length?g+(pts.length<3?'<div class="note">Con más sesiones vas a ver mejor la curva.</div>':'')+`<div style="margin-top:10px">${lis}</div>`:'<div class="note">Todavía no hay sesiones anotadas de este ejercicio.</div>'}</div>`}
 const gfs=e=>gnum(e.kg)!=null?gN(gnum(e.kg))+'×'+(e.reps??'–'):String(e.reps??'–');
 function lunesDe(f){const d=new Date(f+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesiones.length:0);const lun=lunesDe(HOY);const base=DATA&&DATA.semana&&DATA.semana.lunes===lun?(+DATA.semana.hechas||0):0;
@@ -189,7 +211,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
  if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);
   const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri?' 🏆':''):null).filter(Boolean);
-   return es.length?`<div style="margin-top:10px"><span class="sub">${esc(x.block)} ${esc(x.name)}</span><div>${es.join(' · ')}</div></div><input class="enota" data-nota="${esc(x.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`:''}).join('');
+   return es.length?`<div style="margin-top:10px"><span class="sub" data-prog="${esc(gkey(x))}" data-pn="${esc(x.name)}" style="cursor:pointer">${esc(x.block)} ${esc(x.name)} 📈</span><div>${es.join(' · ')}</div></div><input class="enota" data-nota="${esc(x.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`:''}).join('');
   h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b><span class="pill">🔒 Cerrada</span></div>
   <div class="row" style="margin-top:6px"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'–'}</span></div>
   <div class="row"><span>Esfuerzo</span><span>${w.rpe!=null?w.rpe+' / 10':'–'}</span></div>${lis}</div>
@@ -202,7 +224,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  let lb='';
  exsDe(d).forEach(ex=>{const L=(ex.block||'')[0];if(L!==lb){lb=L;h+=`<h2>${L==='A'?'Movilidad y core':'Bloque '+esc(L)}</h2>`}
   const rc=d.series[ex.block]||{};const rx=[ex.kg,(ex.sets?ex.sets+' × ':'')+(ex.reps||'')].filter(Boolean).map(esc).join(' · ');
-  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b>${esc(ex.name)}</b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div></div>`;
+  h+=`<div class="card"><div class="row" style="align-items:start"><div><span class="pill">${esc(ex.block)}</span> <b data-prog="${esc(gkey(ex))}" data-pn="${esc(ex.name)}" style="cursor:pointer">${esc(ex.name)} <span style="color:var(--vio);font-weight:400">📈</span></b>${/^https:\/\//.test(ex.video||'')?` <a class="pill" href="${esc(ex.video)}" target="_blank" rel="noopener">Video</a>`:''}<div class="sub">${rx}</div></div></div>`;
   if(!gmob(ex)){const u=ult(ex);const H=hist(ex);const pk=sugKg(ex,H);const pr=parseInt(ex.reps)||'';const n=parseInt(ex.sets)||3;const P=H.prev&&H.prev.es.length&&(!u||!u.fecha||H.prev.fecha>=u.fecha)?H.prev:null;const ri=recordIdx(ex,rc.entries,H);
    if(gProfe(ex)&&gkg(ex)!=null)h+=`<div class="note">Profe: <b style="color:var(--ink)">${gN(gkg(ex))} kg</b></div>`;
    if(P)h+=`<div class="note">Vez anterior (${corta(P.fecha)}): ${P.es.map(gfs).map(esc).join(' · ')}</div>`;
@@ -250,7 +272,8 @@ function render(){const now=dLog();if(now!==HOY){HOY=now;U.si=null}
 
 /* ---------- acciones ---------- */
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;U.tab=b.dataset.tab;render();$('#main').scrollTo(0,0)};
-$('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-mob],[data-crea]');if(!t)return;
+$('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-mob],[data-crea],[data-prog]');if(!t)return;
+ if(t.dataset.prog){histUpd();const o=document.createElement('div');o.id='prog';o.style.cssText='position:fixed;inset:0;z-index:900;background:rgba(0,0,0,.6);display:flex;align-items:center;padding:16px';o.innerHTML=`<div style="width:100%">${vProg(t.dataset.prog,t.dataset.pn)}</div>`;o.onclick=ev=>{if(ev.target===o||ev.target.closest('[data-progx]'))o.remove()};document.body.appendChild(o);return}
  if(t.dataset.si!=null){U.si=+t.dataset.si;return render()}
  if(t.dataset.sync){return sync(true)}
  if(t.dataset.cfg){if(leerCfg($('#cfg').value)){flash('Listo, conectada a Salud.');sync(true)}else flash('Ese código no sirve.');return render()}
@@ -341,7 +364,7 @@ if('serviceWorker' in navigator){const t0=Date.now(),hab=!!navigator.serviceWork
  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});if(pend)location.reload()}});
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hab)return;if(Date.now()-t0<15000)location.reload();else pend=true})}
-render();sync(false);
+histUpd();render();sync(false);
 }
 </script>
 </body>
