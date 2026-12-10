@@ -198,6 +198,10 @@ function semInfo(){const r=rut();const por=(DATA&&+DATA.porSemana)||(r?r.sesione
  const loc=Object.values(SES).filter(s=>s.terminada&&s.fecha>=lun&&s.fecha<=HOY&&(s.ts||0)>(DATA.act||0)).length;return{por,hechas:base+loc}}
 /* una sesión cuenta como empezada solo si tiene algo anotado (mirar otra pestaña no la empieza) */
 const empezada=s=>Object.values(s.series||{}).some(r=>(r.entries||[]).some(e=>e&&(gnum(e.reps)!=null||gnum(e.kg)!=null)))||!!(s.crono&&s.crono.ini)||!!(s.reloj&&s.reloj.min!=null);
+/* duración de la misma sesión la vez anterior (misma rutina del mes, antes de esta semana) */
+function durAnt(si){const lun=lunesDe(HOY);const o=Object.values(SES).filter(s=>s.sesion===si&&s.mes===DATA.mes&&s.terminada&&!s.remoto&&s.fecha<lun&&s.reloj&&s.reloj.min!=null).sort((a,b)=>a.fecha<b.fecha?1:-1)[0];
+ if(!o)return '';const sem=Math.round((parse(lun)-parse(lunesDe(o.fecha)))/864e5)===7;
+ return `<div class="note">⏱ ${sem?'Semana pasada':'La última vez ('+parse(o.fecha).getDate()+'/'+(parse(o.fecha).getMonth()+1)+')'}: <b>${Math.round(o.reloj.min)} min</b></div>`}
 function proxima(){const r=rut();if(!r)return 0;let si=(DATA.proxima||0)%r.sesiones.length;
  // si hoy ya terminé una acá, la siguiente
  const hechas=Object.values(SES).filter(s=>s.mes===DATA.mes&&s.terminada&&(s.ts||0)>(DATA.act||0)).sort((a,b)=>(a.ts||0)-(b.ts||0));if(hechas.length)si=((hechas.pop().sesion||0)+1)%r.sesiones.length;return si}
@@ -223,7 +227,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>{const ht=SES[sid(i)]&&SES[sid(i)].terminada;const hs=!ht&&hechaSemana(i);const st=ht?'✓ hoy':hs?'✓ '+DIAS[parse(hs[1].fecha).getDay()]+' '+parse(hs[1].fecha).getDate():i===prox?'Te toca':'&nbsp;';
   return `<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}<small>${st}</small></button>`}).join('')}</div>
- ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'<div class="note">Semana completa ✓</div>':''})()}</div>`;
+ ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'<div class="note">Semana completa ✓</div>':''})()}${d.terminada?'':durAnt(si)}</div>`;
  /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
  if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);const cerr=gCerr(d);
   const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x,d.fecha));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri&&!d.remoto?' 🏆':''):null).filter(Boolean);
