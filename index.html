@@ -40,8 +40,18 @@ textarea{padding:10px;min-height:70px}
 .tabs button small{font-size:11px;font-weight:400;opacity:.8}
 .tabs button.on{background:var(--vio);color:var(--on);border-color:var(--vio)}
 .note{color:var(--mute);font-size:14px;margin-top:6px}
-.gset{display:grid;grid-template-columns:18px minmax(0,1.2fr) 84px minmax(0,1fr) 44px;gap:6px;align-items:center;margin-top:6px}
-.gset.sk{grid-template-columns:18px minmax(0,1fr) 44px}
+.gset{display:grid;grid-template-columns:18px minmax(0,1.2fr) 76px minmax(0,1fr) 40px 44px;gap:6px;align-items:center;margin-top:6px}
+.gset.sk{grid-template-columns:18px minmax(0,1fr) 40px 44px}
+.gvid{padding:0;font-size:17px}.gvid.has{border-color:var(--vio);background:var(--vio2)}
+#vtrim{position:fixed;inset:0;z-index:950;background:#000;display:flex;flex-direction:column;gap:10px;padding:max(10px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom))}
+#vtrim .vt-h{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#vtrim .vt-h button{width:44px;padding:0;flex:none}
+#vtrim video{flex:1;min-height:0;width:100%;background:#111;border-radius:12px;object-fit:contain}
+.vt-bar{position:relative;height:10px;border-radius:99px;background:var(--line);margin:4px 0}
+.vt-bar i{position:absolute;top:0;bottom:0;background:var(--vio);border-radius:99px}
+.vt-bar b{position:absolute;top:-4px;width:2px;height:18px;background:#fff;margin-left:-1px}
+.vt-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.vt-g .big{font-size:22px}
+.vt-a{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .gset.gh{font-size:12px;color:var(--mute);margin-top:10px}
 .gset input{padding:0 6px;text-align:center}
 .gpm{display:flex;gap:4px}.gpm button{flex:1;padding:0}
@@ -236,6 +246,7 @@ function vEntrenar(){profeAplicar();const r=rut();
   h+=`<div class="card" id="cierre" style="border-color:var(--grn)"><div class="row"><b style="font-size:19px">${esc(nm)} <span style="color:var(--grn)">✓</span></b>${cerr?'<span class="pill">🔒 Cerrada</span>':''}</div>${d.fecha!==HOY?`<div class="sub">${esc(fechaLarga(d.fecha))}</div>`:''}
   ${d.remoto?`<div class="note">Mejor serie de cada ejercicio (el detalle completo está en Salud).</div>`:`<div class="row" style="margin-top:6px"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'–'}</span></div>
   <div class="row"><span>Esfuerzo</span><span>${w.rpe!=null?w.rpe+' / 10':'–'}</span></div>`}${cerr&&d.nota?`<div class="note">📝 ${esc(d.nota)}</div>`:''}${lis}</div>`;
+  h+=vidCard(id);
   if(!cerr)h+=`<div class="card" style="border-color:var(--vio)"><b>Para cerrar la sesión</b><div class="sub" style="margin-top:6px">¿Qué tan dura fue? (0-10)</div><div class="grpe">${[0,1,2,3,4,5,6,7,8,9,10].map(v=>`<button data-rpe="${v}" class="${w.rpe===v?'on':''}">${v}</button>`).join('')}</div>
   <label class="sub" for="nota" style="display:block;margin-top:10px">Notas</label><textarea id="nota">${esc(d.nota||'')}</textarea>
   <button class="primary" data-cerrar="1" style="width:100%;margin-top:10px">🔒 Listo, cerrar sesión</button></div>`;
@@ -257,13 +268,15 @@ function vEntrenar(){profeAplicar();const r=rut();
    if(gBarra(ex)){const es=rc.entries||[];let j=0;while(j<n-1&&es[j]&&gHecha(es[j],ex))j++;const kk=gnum((es[j]||{}).kg)??pk;if(kk!=null)h+=`<div class="note">${gDiscos(kk)}</div>`}
    if(!lkg)h+=`<div class="note"><button class="pill" style="min-height:32px;border:0" data-las="${esc(gkey(ex))}">+ lastre</button></div>`;
    const seg=gSeg(ex);
-   h+=lkg?`<div class="gset gh"><span>#</span><span>kg</span><span></span><span>reps</span><span></span></div>`:`<div class="gset gh sk"><span>#</span><span>${seg?'segundos':'reps'}</span><span></span></div>`;
+   h+=lkg?`<div class="gset gh"><span>#</span><span>kg</span><span></span><span>reps</span><span></span><span></span></div>`:`<div class="gset gh sk"><span>#</span><span>${seg?'segundos':'reps'}</span><span></span><span></span></div>`;
    for(let i=0;i<n;i++){const e=(rc.entries||[])[i]||{};const ok=gHecha(e,ex);
     h+=`<div class="gset${lkg?'':' sk'}"><span class="sub">${i===ri?'🏆':i+1}</span>${lkg?`<input type="text" inputmode="decimal" data-b="${esc(ex.block)}" data-i="${i}" data-f="kg" value="${e.kg??''}" placeholder="${pk??''}"><span class="gpm"><button data-pm="-2.5" data-b="${esc(ex.block)}" data-i="${i}">−</button><button data-pm="2.5" data-b="${esc(ex.block)}" data-i="${i}">+</button></span>`:''}
     ${seg?`<button class="gtm" id="tm-${esc(ex.block)}-${i}" data-tm="${esc(ex.block)}" data-i="${i}" data-seg="${seg}">${U.tm&&U.tm.b===ex.block&&U.tm.i===i?tmTxt():gnum(e.reps)!=null?e.reps+'″':'▶ '+seg+'″'}</button>`:`<input type="number" inputmode="numeric" data-b="${esc(ex.block)}" data-i="${i}" data-f="reps" value="${e.reps??''}" placeholder="${sugReps(ex,H,i)}">`}
+    ${(()=>{const hv=!!VID[vk(id,ex.block,i)];return `<button class="gvid${hv?' has':''}" data-vid="${esc(ex.block)}" data-i="${i}" aria-label="${hv?'Ver video':'Filmar serie'}">${hv?'🎬':'🎥'}</button>`})()}
     <button class="${ok?'on':''}" data-ok="${esc(ex.block)}" data-i="${i}">✓</button></div>`}
    h+=`<input class="enota" data-nota="${esc(ex.block)}" value="${esc(rc.nota||'')}" placeholder="📝 Nota para la próxima vez">`}
   h+=`</div>`});
+ h+=vidCard(id);
  if(d.terminada){const w=d.reloj||{};h+=`<h2 id="cierre">Al terminar</h2><div class="card">
   <div class="row"><span>Duración</span><span>${w.min!=null?Math.round(w.min)+' min':'pendiente'}</span></div>
   <label class="sub" for="nota">Notas</label><textarea id="nota">${esc(d.nota||'')}</textarea>
@@ -282,7 +295,7 @@ function pendientes(){return [...Object.entries(SES).filter(([id,s])=>(s.ts||0)>
 function vSync(){const p=pendientes();const ok=!!CFG;
  return `<div class="card"><div class="row"><b>Salud</b><span class="sub">${ok?'conectada':'sin conectar'}</span></div>
  <div class="row"><span>Rutina y datos de Salud</span><span class="sub">${DATA&&DATA.act?new Date(DATA.act).toLocaleString('es-AR',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'–'}</span></div>
- <div class="row"><span>Versión de la app</span><span class="sub">19</span></div>
+ <div class="row"><span>Versión de la app</span><span class="sub">20</span></div>
  <div class="row"><span>Esperando para subir</span><span>${p.length?'☁️ '+p.length:'nada'}</span></div>
  <button class="primary" data-sync="1" style="width:100%;margin-top:10px">${SYNCING?'Sincronizando…':'Sincronizar'}</button></div>
  <div class="card"><label class="sub" for="cfg">Código de conexión</label><input id="cfg" placeholder="Pegá el código" autocomplete="off"><button data-cfg="1" style="width:100%;margin-top:8px">Guardar código</button></div>`}
@@ -292,6 +305,7 @@ function render(){const now=dLog();if(now!==HOY){HOY=now;U.si=null}
  $('#title').textContent={entrenar:'Gimnasio',agua:'Agua',sync:'Sync'}[U.tab];
  const a=document.activeElement;const keep=a&&a.dataset&&a.dataset.f?[a.dataset.b,a.dataset.i,a.dataset.f]:null;
  $('#main').innerHTML=U.tab==='entrenar'?vEntrenar():U.tab==='agua'?vAgua():vSync();restUI();
+ if(U.vauto){const x=U.vauto;U.vauto=null;setTimeout(()=>vPreparar(x,false),0)}
  if(keep){const el=document.querySelector(`input[data-b="${keep[0]}"][data-i="${keep[1]}"][data-f="${keep[2]}"]`);if(el)el.focus()}}
 
 /* ---------- acciones ---------- */
@@ -306,6 +320,10 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  if(t.dataset.del!=null){const d=dia();const x=d.agua.splice(+t.dataset.del,1)[0];if(x){d.del=d.del||[];d.del.push(x.o)}d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  if(t.dataset.crea){const d=dia();d.creatina=!d.creatina;d.creatinaH=d.creatina?hhmm():'';d.ts=Date.now();sv('go_dia',DIA);programarSync();return render()}
  const si=U.si;const {id,d}=vista();
+ if(t.dataset.vid){const ex=exsDe(d).find(x=>x.block===t.dataset.vid);if(!ex)return;const i=+t.dataset.i;const k=vk(id,ex.block,i);if(VID[k])vTrim(k);else vFilmar({id,fecha:d.fecha,block:ex.block,i,nombre:ex.name});return}
+ if(t.dataset.vedit){vTrim(t.dataset.vedit);return}
+ if(t.dataset.vcut){vPreparar(id,true);return}
+ if(t.dataset.vsend){vEnviar();return}
  if(t.dataset.nueva){U.nueva=U.nueva||{};U.nueva[sid(si)]=true;render();$('#main').scrollTo(0,0);return}
  if(d.remoto)return;
  if(t.dataset.edit){if(confirm('¿Abrir la sesión para editarla?')){U.edit=id;render();$('#main').scrollTo(0,0)}return}
@@ -335,6 +353,140 @@ $('#main').addEventListener('change',e=>{const t=e.target;
 setInterval(()=>{if(U.tm&&Date.now()>=U.tm.end){const {b,i,seg}=U.tm;U.tm=null;beep();const {id:vid,d}=vista();const ex=exsDe(d).find(x=>x.block===b);if(ex){const r=rec(d,ex);while(r.entries.length<=i)r.entries.push({});const antes=completa(d);r.entries[i].reps=seg;if(completa(d)&&!antes&&!d.terminada)cerrar(d);else restSet(Date.now());guardar(d,vid)}render();return}
  if(U.tm){const el=document.getElementById(`tm-${U.tm.b}-${U.tm.i}`);if(el)el.textContent=tmTxt()}
  restUI();const c=document.getElementById('crono');if(c&&U.si!=null){const d=vista().d;if(d&&d.crono&&d.crono.ini)c.textContent=cronoTxt(Date.now()-d.crono.ini)}},500);
+
+/* ---------- videos de la serie para el profe ----------
+   Se guardan en el teléfono (IndexedDB "gimvid"; los datos chicos en localStorage go_vid), nunca se suben a la planilla.
+   Recorte: marcas de inicio y fin; al preparar se recorta re-grabando el tramo (canvas + MediaRecorder), tarda lo que dura el tramo.
+   Envío: menú de compartir del teléfono con todos los videos de la sesión (WhatsApp → chat del profe).
+   Limpieza: los enviados se borran al día siguiente; los no enviados, a los 3 días. */
+let VID=ld('go_vid',{});   // sesion|bloque|serie -> {sid,fecha,block,i,nombre,ini,fin,dur,ts,type,ext,cut,env}
+let PICK=false;
+const vk=(id,b,i)=>id+'|'+b+'|'+i;
+const vsave=()=>sv('go_vid',VID);
+let vdbP=null;
+function vdb(){if(!vdbP)vdbP=new Promise((ok,no)=>{const r=indexedDB.open('gimvid',1);r.onupgradeneeded=()=>{const db=r.result;db.createObjectStore('orig');db.createObjectStore('cut')};r.onsuccess=()=>ok(r.result);r.onerror=()=>{vdbP=null;no(r.error)}});return vdbP}
+async function vput(st,k,v){const db=await vdb();return new Promise((ok,no)=>{const tx=db.transaction(st,'readwrite');tx.objectStore(st).put(v,k);tx.oncomplete=()=>ok();tx.onerror=tx.onabort=()=>no(tx.error)})}
+async function vget(st,k){const db=await vdb();return new Promise((ok,no)=>{const q=db.transaction(st).objectStore(st).get(k);q.onsuccess=()=>ok(q.result||null);q.onerror=()=>no(q.error)})}
+async function vdel(k){try{const db=await vdb();await new Promise(ok=>{const tx=db.transaction(['orig','cut'],'readwrite');tx.objectStore('orig').delete(k);tx.objectStore('cut').delete(k);tx.oncomplete=tx.onerror=tx.onabort=()=>ok()})}catch(x){}}
+async function vkeys(){const db=await vdb();return new Promise(ok=>{const q=db.transaction('orig').objectStore('orig').getAllKeys();q.onsuccess=()=>ok(q.result||[]);q.onerror=()=>ok([])})}
+const vfmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+','+Math.floor(t*10%10)};
+const vlen=m=>(m.fin??m.dur??0)-(m.ini||0);
+const vfull=m=>!((m.ini||0)>0.05)&&m.fin==null;
+const vsig=m=>(m.ini||0).toFixed(2)+'-'+(m.fin==null?'x':m.fin.toFixed(2));
+const vlista=id=>Object.entries(VID).filter(([k,m])=>m.sid===id).sort((a,b)=>a[1].block<b[1].block?-1:a[1].block>b[1].block?1:a[1].i-b[1].i);
+const vfirma=L=>L.map(([k,m])=>k+':'+vsig(m)+':'+(m.ts||0)).join('|');
+async function vlimpiar(){try{const lim=iso(new Date(parse(HOY).getTime()-3*864e5));let ch=false;
+ for(const[k,m]of Object.entries(VID)){if((m.fecha<HOY&&m.env)||m.fecha<lim){delete VID[k];ch=true;await vdel(k)}}
+ if(ch){vsave();render()}
+ for(const k of await vkeys())if(!VID[k])await vdel(k)}catch(x){}}
+
+/* filmar (o elegir de la galería): el menú del iPhone ofrece "Grabar video" y "Fototeca" */
+const vin=document.createElement('input');vin.type='file';vin.accept='video/*';vin.hidden=true;document.body.appendChild(vin);
+let vPara=null;
+function vFilmar(p){vPara=p;PICK=true;vin.value='';vin.click()}
+vin.addEventListener('cancel',()=>{PICK=false;vPara=null});
+vin.onchange=async()=>{PICK=false;const f=vin.files&&vin.files[0];const p=vPara;vPara=null;if(!f||!p)return;const k=vk(p.id,p.block,p.i);
+ try{await vdel(k);await vput('orig',k,f);
+  VID[k]={sid:p.id,fecha:p.fecha,block:p.block,i:p.i,nombre:p.nombre,ini:0,fin:null,dur:null,ts:Date.now(),type:f.type||'video/quicktime',ext:((f.name||'').match(/\.(\w+)$/)||[])[1]||'mov'};vsave();
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+  U.vready=null;render();vTrim(k)}
+ catch(x){flash('No se pudo guardar el video en el teléfono.')}};
+
+/* pantalla de recorte: marcas de inicio y fin */
+async function vTrim(k){const m=VID[k];if(!m||document.getElementById('vtrim'))return;let b=null;try{b=await vget('orig',k)}catch(x){}
+ if(!b){flash('No encuentro ese video en el teléfono. Filmalo de nuevo.');delete VID[k];vsave();render();return}
+ const url=URL.createObjectURL(b);const o=document.createElement('div');o.id='vtrim';
+ const mk=w=>`<div class="gpm" style="margin-top:4px"><button data-vn="${w}:-0.5">−½s</button><button data-vm="${w}" class="primary">Acá</button><button data-vn="${w}:0.5">+½s</button></div>`;
+ o.innerHTML=`<div class="vt-h"><b>${esc(m.block)} ${esc(m.nombre)} · serie ${m.i+1}</b><button data-vx="1" aria-label="Cerrar">×</button></div>
+ <video playsinline controls preload="auto"></video>
+ <div class="vt-bar"><i id="vt-r"></i><b id="vt-p"></b></div>
+ <div class="vt-g"><div><div class="sub">Empieza</div><div class="big" id="vt-i"></div>${mk('i')}</div><div><div class="sub">Termina</div><div class="big" id="vt-f"></div>${mk('f')}</div></div>
+ <div class="note" style="margin-top:0">Pausá donde empieza el ejercicio y tocá «Acá». Lo mismo con el final.</div>
+ <div class="vt-a"><button data-vplay="1">▶ Ver recorte</button><button data-vok="1" class="primary">Guardar</button></div>
+ <div class="vt-a"><button data-vre="1">🎥 Filmar de nuevo</button><button data-vborrar="1">🗑 Borrar</button></div>`;
+ document.body.appendChild(o);
+ const v=o.querySelector('video');v.src=url+'#t=0.001';let ini=m.ini||0,fin=m.fin,dur=m.dur,stopAt=null;
+ const D=()=>dur||(isFinite(v.duration)?v.duration:0);
+ const upd=()=>{const T=D(),F=fin??T;o.querySelector('#vt-i').textContent=vfmt(ini);o.querySelector('#vt-f').textContent=T?vfmt(F):'–';
+  if(T){const r=o.querySelector('#vt-r');r.style.left=(ini/T*100)+'%';r.style.width=Math.max(0,(F-ini)/T*100)+'%';o.querySelector('#vt-p').style.left=Math.min(100,v.currentTime/T*100)+'%'}};
+ v.onloadedmetadata=()=>{if(isFinite(v.duration)){dur=v.duration;if(fin!=null&&fin>dur)fin=null}if(ini)v.currentTime=ini;upd()};
+ v.ontimeupdate=()=>{if(stopAt!=null&&v.currentTime>=stopAt){v.pause();stopAt=null}upd()};
+ v.onseeked=upd;upd();
+ const cerrarT=()=>{try{v.pause()}catch(x){}v.removeAttribute('src');URL.revokeObjectURL(url);o.remove()};
+ o.onclick=e=>{const t=e.target.closest('button');if(!t)return;const T=D();
+  if(t.dataset.vx){cerrarT();return}
+  if(t.dataset.vm){const c=v.currentTime;if(t.dataset.vm==='i')ini=Math.max(0,Math.min(c,(fin??T)-0.5));else{fin=Math.max(c,ini+0.5);if(T&&fin>=T-0.05)fin=null}v.pause();upd();return}
+  if(t.dataset.vn){const[w,s]=t.dataset.vn.split(':');const n=+s;v.pause();
+   if(w==='i'){ini=Math.max(0,Math.min(ini+n,(fin??T)-0.5));v.currentTime=ini}
+   else{fin=Math.max(ini+0.5,(fin??T)+n);if(T&&fin>=T-0.05)fin=null;v.currentTime=fin??Math.max(0,T-0.1)}upd();return}
+  if(t.dataset.vplay){stopAt=fin;v.currentTime=ini;v.play().catch(()=>{});return}
+  if(t.dataset.vok){Object.assign(m,{ini:ini<0.05?0:ini,fin,dur:T||m.dur,ts:Date.now()});VID[k]=m;vsave();U.vready=null;cerrarT();flash(vfull(m)?'Video guardado.':'Video guardado · queda de '+vfmt(vlen(m)));render();return}
+  if(t.dataset.vre){cerrarT();vFilmar({id:m.sid,fecha:m.fecha,block:m.block,i:m.i,nombre:m.nombre});return}
+  if(t.dataset.vborrar){if(!confirm('¿Borrar este video?'))return;delete VID[k];vsave();vdel(k);U.vready=null;cerrarT();render();return}}}
+
+/* recorte: reproduce el tramo y lo graba de nuevo (canvas + MediaRecorder) */
+function vEsperar(el,ev,ms){return new Promise((ok,no)=>{const f=()=>{clearTimeout(t);el.removeEventListener(ev,f);ok()};const t=setTimeout(()=>{el.removeEventListener(ev,f);no(new Error('tiempo: '+ev))},ms);el.addEventListener(ev,f)})}
+async function vCortar(blob,ini,fin,ac,prog){
+ const url=URL.createObjectURL(blob);const v=document.createElement('video');v.setAttribute('playsinline','');v.playsInline=true;v.preload='auto';v.muted=true;
+ v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(v);
+ let wd=null;
+ try{const meta=vEsperar(v,'loadedmetadata',15000);v.src=url;v.load();await meta;
+  const T=v.duration;const F=Math.min(fin??T,T);
+  let w=v.videoWidth,h=v.videoHeight;if(!w||!h)throw new Error('sin tamaño');const z=Math.min(1,1920/Math.max(w,h));w=Math.round(w*z/2)*2;h=Math.round(h*z/2)*2;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');
+  const tracks=[...cv.captureStream(30).getVideoTracks()];let conAudio=false;
+  if(ac&&ac.createMediaStreamDestination){try{const src=ac.createMediaElementSource(v);const dst=ac.createMediaStreamDestination();src.connect(dst);tracks.push(...dst.stream.getAudioTracks());v.muted=false;conAudio=true}catch(x){}}
+  const mime=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  if(!mime)throw new Error('sin MediaRecorder');
+  const sk=vEsperar(v,'seeked',8000);v.currentTime=ini;await sk;cx.drawImage(v,0,0,w,h);
+  const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:8e6});const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  const listo=new Promise(ok=>rec.onstop=ok);let done=false,falla=false;
+  const stop=()=>{if(done)return;done=true;try{v.pause()}catch(x){}if(rec.state!=='inactive')rec.stop()};
+  const draw=()=>{if(done)return;cx.drawImage(v,0,0,w,h);if(v.currentTime>=F-0.02||v.ended){stop();return}prog&&prog(v.currentTime-ini,F-ini);
+   if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(draw);else requestAnimationFrame(draw)};
+  v.onended=stop;rec.start();
+  try{await v.play()}catch(x){if(!conAudio)throw x;v.muted=true;await v.play()}
+  draw();
+  if(v.requestVideoFrameCallback){const tick=()=>{if(done)return;if(v.currentTime>=F-0.02||v.ended){cx.drawImage(v,0,0,w,h);stop()}else setTimeout(tick,100)};tick()}
+  let lastT=-1,lastAt=Date.now();wd=setInterval(()=>{if(v.currentTime!==lastT){lastT=v.currentTime;lastAt=Date.now()}else if(Date.now()-lastAt>8000){falla=true;stop()}},500);
+  await listo;
+  if(falla)throw new Error('se trabó');
+  const out=new Blob(parts,{type:mime.split(';')[0]});if(!out.size)throw new Error('vacío');return out}
+ finally{clearInterval(wd);try{v.pause()}catch(x){}v.removeAttribute('src');try{v.load()}catch(x){}v.remove();URL.revokeObjectURL(url)}}
+
+/* deja listos los archivos para compartir (el menú de compartir necesita tenerlos ya en memoria al tocar) */
+function vProg(t){const e=document.getElementById('vprog');if(e&&U.vprep)e.textContent=`Recortando ${U.vprep.n} de ${U.vprep.tot}… ${t}`}
+async function vPreparar(id,cortar){if(U.vprep)return;const L=vlista(id);if(!L.length)return;
+ const aCortar=L.filter(([k,m])=>!vfull(m)&&m.cut!==vsig(m)).length;if(aCortar&&!cortar)return;
+ let ac=null;if(aCortar){try{if(!aud)aud=new (window.AudioContext||window.webkitAudioContext)();aud.resume&&aud.resume();ac=aud}catch(x){}}
+ const sig=vfirma(L);const files=[];let fallas=0;U.vprep={n:0,tot:aCortar};if(aCortar)render();
+ try{for(const[k,m]of L){let b=null,type=m.type,ext=m.ext||'mov';
+   if(!vfull(m)){if(m.cut===vsig(m))b=await vget('cut',k).catch(()=>null);
+    if(!b){U.vprep.n++;vProg('');try{const o=await vget('orig',k);if(!o)throw new Error('sin original');b=await vCortar(o,m.ini||0,m.fin,ac,(t,T)=>vProg(vfmt(t)+' / '+vfmt(T)));await vput('cut',k,b).catch(()=>{});m.cut=vsig(m);vsave()}catch(x){b=null;fallas++}}
+    if(b){type=b.type;ext=/webm/.test(type)?'webm':'mp4'}}
+   if(!b)b=await vget('orig',k).catch(()=>null);if(!b)continue;
+   const nm=(m.nombre+' - serie '+(m.i+1)).replace(/[^\p{L}\p{N} .\-]+/gu,'').replace(/\s+/g,' ').trim();
+   files.push(new File([b],nm+'.'+ext,{type:type||b.type||'video/mp4'}))}
+  U.vready={id,sig,files}}
+ catch(x){flash('No se pudieron preparar los videos.')}
+ finally{U.vprep=null;render()}
+ if(fallas)flash(fallas===1?'Un video no se pudo recortar: va entero.':fallas+' videos no se pudieron recortar: van enteros.')}
+function vEnviar(){const R=U.vready;if(!R||!R.files.length)return;let files=R.files;
+ const puede=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:f}))}catch(x){return false}};
+ if(!puede(files))files=files.map(f=>new File([f],f.name.replace(/\.\w+$/,'.mp4'),{type:'video/mp4'}));
+ if(!navigator.share||!puede(files)){flash('Este teléfono no deja compartir videos desde la app.');return}
+ navigator.share({files}).then(()=>{const now=Date.now();vlista(R.id).forEach(([k,m])=>m.env=now);vsave();render();flash('Listo. Se borran solos mañana.')})
+  .catch(x=>{if(x&&x.name!=='AbortError')flash('No se pudo compartir ('+(x.name||'error')+').')})}
+function vidCard(id){const L=vlista(id);if(!L.length)return '';const listo=U.vready&&U.vready.id===id&&U.vready.sig===vfirma(L);
+ const aCortar=L.filter(([k,m])=>!vfull(m)&&m.cut!==vsig(m)).length;const env=L.every(([k,m])=>m.env);
+ const lis=L.map(([k,m])=>`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span>${esc(m.block)} ${esc(m.nombre)} · serie ${m.i+1}<span class="sub">${m.dur?' · '+vfmt(vlen(m)):''}${vfull(m)?'':' ✂️'}${m.env?' · enviado ✓':''}</span></span><button data-vedit="${esc(k)}" style="flex:none;width:44px;padding:0" aria-label="Recortar">✂️</button></div>`).join('');
+ let pie;
+ if(U.vprep)pie=`<div class="note" id="vprog">${U.vprep.tot?`Recortando ${U.vprep.n} de ${U.vprep.tot}…`:'Preparando…'}</div>${U.vprep.tot?'<div class="note">No cierres la app ni bloquees el teléfono mientras recorta.</div>':''}`;
+ else if(listo)pie=`<button class="primary" data-vsend="1" style="width:100%;margin-top:10px">📤 ${env?'Enviar de nuevo':'Enviar por WhatsApp'} (${L.length})</button>`;
+ else if(aCortar)pie=`<button class="primary" data-vcut="1" style="width:100%;margin-top:10px">✂️ Recortar y preparar (${L.length})</button><div class="note">Tarda más o menos lo que duran los recortes.</div>`;
+ else{pie=`<div class="note">Preparando…</div>`;U.vauto=id}
+ return `<div class="card" style="border-color:var(--vio)"><div class="row"><b>🎬 Videos para el profe</b><span class="pill">${L.length}</span></div>${lis}${pie}
+ <div class="note">Quedan solo en este teléfono. Se borran solos al día siguiente de enviarlos.</div></div>`}
 
 /* ---------- sincronizar con Salud (por la planilla "Reloj Lukitas") ---------- */
 let SYNCING=false,syncT=null;
@@ -389,9 +541,9 @@ setInterval(()=>{if(pendientes().length)sync(false)},45000);
 
 if('serviceWorker' in navigator){const t0=Date.now(),hab=!!navigator.serviceWorker.controller;let pend=false;
  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});if(pend)location.reload()}});
- navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hab)return;if(Date.now()-t0<15000)location.reload();else pend=true})}
-histUpd();render();sync(false);
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{});if(pend&&!PICK&&!U.vprep)location.reload()}});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hab)return;if(Date.now()-t0<15000&&!PICK&&!U.vprep)location.reload();else pend=true})}
+histUpd();render();sync(false);vlimpiar();
 }
 </script>
 </body>
