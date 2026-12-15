@@ -237,7 +237,7 @@ function vEntrenar(){profeAplicar();const r=rut();
  let h=`<div class="card"><div class="row"><b>${esc(MESES[+DATA.mes.slice(5)-1]||'')} · rutina</b><span class="sub">${esc(fechaLarga(HOY))}</span></div>
  <div class="tabs">${r.sesiones.map((s,i)=>{const ht=SES[sid(i)]&&SES[sid(i)].terminada;const hs=!ht&&hechaSemana(i);const st=ht?'✓ hoy':hs?'✓ '+DIAS[parse(hs[1].fecha).getDay()]+' '+parse(hs[1].fecha).getDate():i===prox?'Te toca':'&nbsp;';
   return `<button data-si="${i}" class="${i===si?'on':''}">${esc(s.nombre||'Sesión '+(i+1))}<small>${st}</small></button>`}).join('')}</div>
- ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'<div class="note">Semana completa ✓</div>':''})()}${d.terminada?'':durAnt(si)}</div>`;
+ ${DATA.mes<HOY.slice(0,7)?`<div class="note">Todavía no está la rutina de ${esc(MESES[+HOY.slice(5,7)-1]||'')}</div>`:''}${(()=>{const w=semInfo();return w.por&&w.hechas>=w.por?'<div class="note">Semana completa ✓</div>':''})()}${d.terminada?'':durAnt(si)}${(()=>{const n=vlista(id).length;return n?`<button class="pill" data-vgo="1" style="min-height:32px;border:0;margin-top:8px">🎬 ${n} video${n>1?'s':''} para el profe · enviar ↓</button>`:''})()}</div>`;
  /* sesión terminada: queda cerrada en un resumen; para cambiar algo hay que tocar "Editar" */
  if(d.terminada&&U.edit!==id){const w=d.reloj||{};const nm=r.sesiones[si]?(r.sesiones[si].nombre||'Sesión '+(si+1)):'Sesión '+(si+1);const cerr=gCerr(d);
   const lis=exsDe(d).filter(x=>!gmob(x)).map(x=>{const rc=d.series[x.block]||{};const all=rc.entries||[];const ri=recordIdx(x,all,hist(x,d.fecha));const es=all.map((e,i)=>gHecha(e,x)?esc(gfs(e))+(i===ri&&!d.remoto?' 🏆':''):null).filter(Boolean);
@@ -295,7 +295,7 @@ function pendientes(){return [...Object.entries(SES).filter(([id,s])=>(s.ts||0)>
 function vSync(){const p=pendientes();const ok=!!CFG;
  return `<div class="card"><div class="row"><b>Salud</b><span class="sub">${ok?'conectada':'sin conectar'}</span></div>
  <div class="row"><span>Rutina y datos de Salud</span><span class="sub">${DATA&&DATA.act?new Date(DATA.act).toLocaleString('es-AR',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}):'–'}</span></div>
- <div class="row"><span>Versión de la app</span><span class="sub">20</span></div>
+ <div class="row"><span>Versión de la app</span><span class="sub">21</span></div>
  <div class="row"><span>Esperando para subir</span><span>${p.length?'☁️ '+p.length:'nada'}</span></div>
  <button class="primary" data-sync="1" style="width:100%;margin-top:10px">${SYNCING?'Sincronizando…':'Sincronizar'}</button></div>
  <div class="card"><label class="sub" for="cfg">Código de conexión</label><input id="cfg" placeholder="Pegá el código" autocomplete="off"><button data-cfg="1" style="width:100%;margin-top:8px">Guardar código</button></div>`}
@@ -322,6 +322,7 @@ $('#main').addEventListener('click',e=>{const t=e.target.closest('button,[data-m
  const si=U.si;const {id,d}=vista();
  if(t.dataset.vid){const ex=exsDe(d).find(x=>x.block===t.dataset.vid);if(!ex)return;const i=+t.dataset.i;const k=vk(id,ex.block,i);if(VID[k])vTrim(k);else vFilmar({id,fecha:d.fecha,block:ex.block,i,nombre:ex.name});return}
  if(t.dataset.vedit){vTrim(t.dataset.vedit);return}
+ if(t.dataset.vgo){const c=document.getElementById('vcard');if(c)c.scrollIntoView({behavior:'smooth',block:'center'});return}
  if(t.dataset.vcut){vPreparar(id,true);return}
  if(t.dataset.vsend){vEnviar();return}
  if(t.dataset.nueva){U.nueva=U.nueva||{};U.nueva[sid(si)]=true;render();$('#main').scrollTo(0,0);return}
@@ -372,7 +373,7 @@ async function vkeys(){const db=await vdb();return new Promise(ok=>{const q=db.t
 const vfmt=t=>{t=Math.max(0,t||0);return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+','+Math.floor(t*10%10)};
 const vlen=m=>(m.fin??m.dur??0)-(m.ini||0);
 const vfull=m=>!((m.ini||0)>0.05)&&m.fin==null;
-const vsig=m=>(m.ini||0).toFixed(2)+'-'+(m.fin==null?'x':m.fin.toFixed(2));
+const vsig=m=>'m'+(m.ini||0).toFixed(2)+'-'+(m.fin==null?'x':m.fin.toFixed(2));
 const vlista=id=>Object.entries(VID).filter(([k,m])=>m.sid===id).sort((a,b)=>a[1].block<b[1].block?-1:a[1].block>b[1].block?1:a[1].i-b[1].i);
 const vfirma=L=>L.map(([k,m])=>k+':'+vsig(m)+':'+(m.ts||0)).join('|');
 async function vlimpiar(){try{const lim=iso(new Date(parse(HOY).getTime()-3*864e5));let ch=false;
@@ -426,7 +427,7 @@ async function vTrim(k){const m=VID[k];if(!m||document.getElementById('vtrim'))r
 
 /* recorte: reproduce el tramo y lo graba de nuevo (canvas + MediaRecorder) */
 function vEsperar(el,ev,ms){return new Promise((ok,no)=>{const f=()=>{clearTimeout(t);el.removeEventListener(ev,f);ok()};const t=setTimeout(()=>{el.removeEventListener(ev,f);no(new Error('tiempo: '+ev))},ms);el.addEventListener(ev,f)})}
-async function vCortar(blob,ini,fin,ac,prog){
+async function vCortar(blob,ini,fin,prog){
  const url=URL.createObjectURL(blob);const v=document.createElement('video');v.setAttribute('playsinline','');v.playsInline=true;v.preload='auto';v.muted=true;
  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.appendChild(v);
  let wd=null;
@@ -434,9 +435,8 @@ async function vCortar(blob,ini,fin,ac,prog){
   const T=v.duration;const F=Math.min(fin??T,T);
   let w=v.videoWidth,h=v.videoHeight;if(!w||!h)throw new Error('sin tamaño');const z=Math.min(1,1920/Math.max(w,h));w=Math.round(w*z/2)*2;h=Math.round(h*z/2)*2;
   const cv=document.createElement('canvas');cv.width=w;cv.height=h;const cx=cv.getContext('2d');
-  const tracks=[...cv.captureStream(30).getVideoTracks()];let conAudio=false;
-  if(ac&&ac.createMediaStreamDestination){try{const src=ac.createMediaElementSource(v);const dst=ac.createMediaStreamDestination();src.connect(dst);tracks.push(...dst.stream.getAudioTracks());v.muted=false;conAudio=true}catch(x){}}
-  const mime=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
+  const tracks=[...cv.captureStream(30).getVideoTracks()];/* siempre sin sonido (pedido de Lucas 14/12) */
+  const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t));
   if(!mime)throw new Error('sin MediaRecorder');
   const sk=vEsperar(v,'seeked',8000);v.currentTime=ini;await sk;cx.drawImage(v,0,0,w,h);
   const rec=new MediaRecorder(new MediaStream(tracks),{mimeType:mime,videoBitsPerSecond:8e6});const parts=[];rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
@@ -445,7 +445,7 @@ async function vCortar(blob,ini,fin,ac,prog){
   const draw=()=>{if(done)return;cx.drawImage(v,0,0,w,h);if(v.currentTime>=F-0.02||v.ended){stop();return}prog&&prog(v.currentTime-ini,F-ini);
    if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(draw);else requestAnimationFrame(draw)};
   v.onended=stop;rec.start();
-  try{await v.play()}catch(x){if(!conAudio)throw x;v.muted=true;await v.play()}
+  await v.play();
   draw();
   if(v.requestVideoFrameCallback){const tick=()=>{if(done)return;if(v.currentTime>=F-0.02||v.ended){cx.drawImage(v,0,0,w,h);stop()}else setTimeout(tick,100)};tick()}
   let lastT=-1,lastAt=Date.now();wd=setInterval(()=>{if(v.currentTime!==lastT){lastT=v.currentTime;lastAt=Date.now()}else if(Date.now()-lastAt>8000){falla=true;stop()}},500);
@@ -455,14 +455,13 @@ async function vCortar(blob,ini,fin,ac,prog){
  finally{clearInterval(wd);try{v.pause()}catch(x){}v.removeAttribute('src');try{v.load()}catch(x){}v.remove();URL.revokeObjectURL(url)}}
 
 /* deja listos los archivos para compartir (el menú de compartir necesita tenerlos ya en memoria al tocar) */
-function vProg(t){const e=document.getElementById('vprog');if(e&&U.vprep)e.textContent=`Recortando ${U.vprep.n} de ${U.vprep.tot}… ${t}`}
+function vProg(t){const e=document.getElementById('vprog');if(e&&U.vprep)e.textContent=`Preparando ${U.vprep.n} de ${U.vprep.tot}… ${t}`}
 async function vPreparar(id,cortar){if(U.vprep)return;const L=vlista(id);if(!L.length)return;
- const aCortar=L.filter(([k,m])=>!vfull(m)&&m.cut!==vsig(m)).length;if(aCortar&&!cortar)return;
- let ac=null;if(aCortar){try{if(!aud)aud=new (window.AudioContext||window.webkitAudioContext)();aud.resume&&aud.resume();ac=aud}catch(x){}}
+ const aCortar=L.filter(([k,m])=>m.cut!==vsig(m)).length;if(aCortar&&!cortar)return;
  const sig=vfirma(L);const files=[];let fallas=0;U.vprep={n:0,tot:aCortar};if(aCortar)render();
  try{for(const[k,m]of L){let b=null,type=m.type,ext=m.ext||'mov';
-   if(!vfull(m)){if(m.cut===vsig(m))b=await vget('cut',k).catch(()=>null);
-    if(!b){U.vprep.n++;vProg('');try{const o=await vget('orig',k);if(!o)throw new Error('sin original');b=await vCortar(o,m.ini||0,m.fin,ac,(t,T)=>vProg(vfmt(t)+' / '+vfmt(T)));await vput('cut',k,b).catch(()=>{});m.cut=vsig(m);vsave()}catch(x){b=null;fallas++}}
+   {if(m.cut===vsig(m))b=await vget('cut',k).catch(()=>null);
+    if(!b){U.vprep.n++;vProg('');try{const o=await vget('orig',k);if(!o)throw new Error('sin original');b=await vCortar(o,m.ini||0,m.fin,(t,T)=>vProg(vfmt(t)+' / '+vfmt(T)));await vput('cut',k,b).catch(()=>{});m.cut=vsig(m);vsave()}catch(x){b=null;fallas++}}
     if(b){type=b.type;ext=/webm/.test(type)?'webm':'mp4'}}
    if(!b)b=await vget('orig',k).catch(()=>null);if(!b)continue;
    const nm=(m.nombre+' - serie '+(m.i+1)).replace(/[^\p{L}\p{N} .\-]+/gu,'').replace(/\s+/g,' ').trim();
@@ -470,7 +469,7 @@ async function vPreparar(id,cortar){if(U.vprep)return;const L=vlista(id);if(!L.l
   U.vready={id,sig,files}}
  catch(x){flash('No se pudieron preparar los videos.')}
  finally{U.vprep=null;render()}
- if(fallas)flash(fallas===1?'Un video no se pudo recortar: va entero.':fallas+' videos no se pudieron recortar: van enteros.')}
+ if(fallas)flash(fallas===1?'Un video no se pudo preparar: va entero y con sonido.':fallas+' videos no se pudieron preparar: van enteros y con sonido.')}
 function vEnviar(){const R=U.vready;if(!R||!R.files.length)return;let files=R.files;
  const puede=f=>{try{return !!(navigator.canShare&&navigator.canShare({files:f}))}catch(x){return false}};
  if(!puede(files))files=files.map(f=>new File([f],f.name.replace(/\.\w+$/,'.mp4'),{type:'video/mp4'}));
@@ -478,14 +477,14 @@ function vEnviar(){const R=U.vready;if(!R||!R.files.length)return;let files=R.fi
  navigator.share({files}).then(()=>{const now=Date.now();vlista(R.id).forEach(([k,m])=>m.env=now);vsave();render();flash('Listo. Se borran solos mañana.')})
   .catch(x=>{if(x&&x.name!=='AbortError')flash('No se pudo compartir ('+(x.name||'error')+').')})}
 function vidCard(id){const L=vlista(id);if(!L.length)return '';const listo=U.vready&&U.vready.id===id&&U.vready.sig===vfirma(L);
- const aCortar=L.filter(([k,m])=>!vfull(m)&&m.cut!==vsig(m)).length;const env=L.every(([k,m])=>m.env);
+ const aCortar=L.filter(([k,m])=>m.cut!==vsig(m)).length;const env=L.every(([k,m])=>m.env);
  const lis=L.map(([k,m])=>`<div class="row" style="border-top:1px solid var(--line);padding:6px 0"><span>${esc(m.block)} ${esc(m.nombre)} · serie ${m.i+1}<span class="sub">${m.dur?' · '+vfmt(vlen(m)):''}${vfull(m)?'':' ✂️'}${m.env?' · enviado ✓':''}</span></span><button data-vedit="${esc(k)}" style="flex:none;width:44px;padding:0" aria-label="Recortar">✂️</button></div>`).join('');
  let pie;
- if(U.vprep)pie=`<div class="note" id="vprog">${U.vprep.tot?`Recortando ${U.vprep.n} de ${U.vprep.tot}…`:'Preparando…'}</div>${U.vprep.tot?'<div class="note">No cierres la app ni bloquees el teléfono mientras recorta.</div>':''}`;
- else if(listo)pie=`<button class="primary" data-vsend="1" style="width:100%;margin-top:10px">📤 ${env?'Enviar de nuevo':'Enviar por WhatsApp'} (${L.length})</button>`;
- else if(aCortar)pie=`<button class="primary" data-vcut="1" style="width:100%;margin-top:10px">✂️ Recortar y preparar (${L.length})</button><div class="note">Tarda más o menos lo que duran los recortes.</div>`;
+ if(U.vprep)pie=`<div class="note" id="vprog">${U.vprep.tot?`Preparando ${U.vprep.n} de ${U.vprep.tot}…`:'Preparando…'}</div>${U.vprep.tot?'<div class="note">No cierres la app ni bloquees el teléfono mientras recorta.</div>':''}`;
+ else if(listo)pie=`<button class="primary" data-vsend="1" style="width:100%;margin-top:10px">📤 ${env?'Enviar de nuevo':'Enviar por WhatsApp'} (${L.length})</button><div class="note">Paso 2 de 2: en el menú elegí WhatsApp y el chat del profe.</div>`;
+ else if(aCortar)pie=`<button class="primary" data-vcut="1" style="width:100%;margin-top:10px">📤 Preparar para enviar (${L.length})</button><div class="note">Paso 1 de 2: los recorto y les saco el sonido. Tarda más o menos lo que duran los videos. Después aparece el botón de WhatsApp.</div>`;
  else{pie=`<div class="note">Preparando…</div>`;U.vauto=id}
- return `<div class="card" style="border-color:var(--vio)"><div class="row"><b>🎬 Videos para el profe</b><span class="pill">${L.length}</span></div>${lis}${pie}
+ return `<div class="card" id="vcard" style="border-color:var(--vio)"><div class="row"><b>🎬 Videos para el profe</b><span class="pill">${L.length}</span></div>${lis}${pie}
  <div class="note">Quedan solo en este teléfono. Se borran solos al día siguiente de enviarlos.</div></div>`}
 
 /* ---------- sincronizar con Salud (por la planilla "Reloj Lukitas") ---------- */
